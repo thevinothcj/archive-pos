@@ -57,3 +57,11 @@ From a Mac with Xcode, `ios/upload.sh` does the same without the secrets. `ios/i
 `android/` is the same idea for Android phones and tablets: the live site with printing, saving files and delivery links. Changes to the POS reach it without a new version.
 
 `Actions > Android app check` builds it and saves the unsigned app to the `android-check` branch. The signing key is never kept in this repository.
+
+## Without internet
+
+Counter bills can be taken with no internet once a device has signed in. Each device gets its own letters from the server, so its numbers (`ARC-261225-A001`) can't clash with another device's or with online ones. Bills wait in the browser's own storage and upload by themselves. The server keeps them as printed, and marks any that no longer match the menu or settings for the Superadmin to check. Swiggy and Zomato orders need the internet.
+
+## Printing straight to a receipt printer
+
+In the iPhone and iPad app, `web/public/print.js` draws the bill at the printer's dot size and `ios/Archive/Printer.swift` sends it to port 9100 on the shop's network. It works with Epson printers that take ESC/POS over the network.

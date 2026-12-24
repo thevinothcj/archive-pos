@@ -38,7 +38,11 @@ async function chargeOffline(id,order){
     const doc={...order,bill,no,at:at.toISOString(),day,by:me.id,made:false,status:'paid',offline:true,pending:true}, r={id,order,off:{bill,at:at.toISOString(),by:me.id,made:false,...cfg},doc}; p.add(r); done(r); }; });
   pending.set(id,rec); docs['orders/'+id]=rec.doc; netTell(); tell(['orders/'+id]); return rec.doc;
 }
+const marks=new Map();
+async function sendMarks(){ for(const [p,made] of [...marks]){ try{ const {doc}=await call({do:'put',path:p,data:{made}}); docs[p]=doc; tell([p]); }catch(e){ if(e.code==='offline'||e.code==='signed_out') throw e; } if(marks.get(p)===made) marks.delete(p); keepMarks(); } }
+const keepMarks=()=>kv('marks',[...marks]).catch(()=>{});
 async function flush(force){
+  if(marks.size && me && !gateEl) await sendMarks().catch(()=>{});
   if(flushing || !pending.size || !me || gateEl) return; flushing=true;
   try{ for(const p of [...pending.values()].sort((a,b)=>a.off.at<b.off.at?-1:1)){
     if(p.err && !force && Date.now()-p.tried<60000) continue;
@@ -78,7 +82,9 @@ const db = { collection:c=>col(c), doc:p=>({
   get:async()=>snap(p), onSnapshot:cb=>watch(x=>x===p,()=>snap(p),cb),
   async set(v){ const w=p.startsWith('orders/')&&pending.get(p.slice(7));
     if(w){ if(v.status==='cancelled') throw Object.assign(new Error('wait_net'),{code:'wait_net'}); w.off.made=w.doc.made=!!v.made; await tx('pending','readwrite',s=>{ if(pending.has(w.id)) s.put(w); }); docs[p]=w.doc; tell([p]); return; }
-    local(p,(await call({do:'put',path:p,data:v})).doc); },
+    try{ local(p,(await call({do:'put',path:p,data:v})).doc); marks.delete(p); }
+    catch(e){ /* Ready works without internet too: remembered here and sent when it is back */
+      if(e.code!=='offline' || !p.startsWith('orders/') || !docs[p] || v.status!==docs[p].status) throw e; marks.set(p,!!v.made); keepMarks(); docs[p]={...docs[p],made:!!v.made}; tell([p]); } },
   async delete(){ await call({do:'del',path:p}); local(p,null); } }) };
 const user = { me:async()=>{ await signedIn; return {...me,avatarUrl:'icon-192.png'}; }, canEdit:async()=>true, can:async()=>true, profiles:async ids=>Object.fromEntries(ids.map(i=>[i,{name:people[i]||'Staff'}])) };
 const downloads = { async save({filename,data}){
@@ -123,7 +129,7 @@ function gate(first){
     catch(x){ er.textContent=x.code==='offline'?'No connection. Try again.':say(x); b.disabled=false; } });
 }
 let ticking;
-function begun(){ gateEl?.remove(); gateEl=null; open_(); if(!ticking) ticking=setInterval(()=>{ if(!gateEl && (pending.size || (!document.hidden && Date.now()-awake<3600e3))) quiet(); },4000); addEventListener('online',()=>{ if(!gateEl) quiet(); }); }
+function begun(){ gateEl?.remove(); gateEl=null; open_(); if(!ticking) ticking=setInterval(()=>{ if(!gateEl && (pending.size || marks.size || (!document.hidden && Date.now()-awake<3600e3))) quiet(); },4000); addEventListener('online',()=>{ if(!gateEl) quiet(); }); }
 async function enter(){ await sync(); begun(); getCode().catch(()=>{}); flush(true); }
 /* opened without internet: whoever was signed in on this device carries on with the saved menu */
 async function enterOffline(){ const s=await kv('snap').catch(()=>null); code=await kv('code').catch(()=>null)||null; if(!s || !code || Date.now()-s.at>30*864e5) return false; me=s.me; people=s.people; docs={...s.docs,...docs}; rev=0; begun(); return true; }
@@ -131,7 +137,7 @@ async function enterOffline(){ const s=await kv('snap').catch(()=>null); code=aw
 let awake=Date.now(); addEventListener('pointerdown',()=>{ const slept=Date.now()-awake>3600e3; awake=Date.now(); if(slept && me && !gateEl) quiet(); },true);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden && me && !gateEl) quiet(); });
 addEventListener('DOMContentLoaded',async function begin(){
-  try{ for(const p of await tx('pending','readonly',s=>s.getAll())){ pending.set(p.id,p); docs['orders/'+p.id]=p.doc; } }catch(e){}
+  try{ for(const p of await tx('pending','readonly',s=>s.getAll())){ pending.set(p.id,p); docs['orders/'+p.id]=p.doc; } for(const [p,m] of await kv('marks')||[]) marks.set(p,m); }catch(e){}
   try{ const w=await call({do:'who'},6000); if(w.me) await enter(); else { kv('snap',null).catch(()=>{}); gate(w.setup); } }
   catch(e){ if(e.code==='offline' && await enterOffline()) return; me=null; gate(false); const er=gateEl.querySelector('.err'); er.textContent=e.code==='offline'?'No connection. Trying again…':say(e);
     if(e.code==='offline'){ const go=async()=>{ if(!gateEl || me) return; try{ const w=await call({do:'who'}); if(!gateEl) return; if(w.me) await enter(); else if(w.setup){ gateEl.remove(); gateEl=null; gate(true); } else if(/^No connection/.test(er.textContent)) er.textContent=''; }catch(x){ setTimeout(go,4000); } }; setTimeout(go,4000); } }

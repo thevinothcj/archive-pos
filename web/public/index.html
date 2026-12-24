@@ -314,7 +314,7 @@ main.till{padding:0;overflow:hidden;display:flex;flex-direction:column;height:ca
 #paper .pg{box-sizing:border-box;width:var(--pw);padding:3mm 4mm 6mm;break-after:page;break-inside:avoid;font-family:var(--f-body);font-weight:500}#paper .pg:last-child{break-after:auto}
 #paper .receipt{margin:0;padding:0;border:0;border-radius:0;font-size:12px;line-height:1.35}
 #paper .rc-h,#paper .rc-meta,#paper .rc-foot{border-color:#000}#paper .rc-h small,#paper .rc-meta,#paper .rc-t th,#paper .rc-words{font-size:11px}#paper .rc-meta{grid-template-columns:1fr}#paper .rc-meta div:nth-child(even){text-align:left}
-#paper .rc-t td{padding:3px 0}#paper .rc-t td div{font-size:11px!important}#paper .tot{display:flex;justify-content:space-between;padding:1px 0;font-size:12px}#paper .tot.grand{border-color:#000;font-size:17px;font-weight:700}#paper .tot.grand .num{font-size:17px}
+#paper .rc-t td{padding:3px 0}#paper .rc-t .r{padding-left:9px;white-space:nowrap}.netc{background:#000;color:#fff;border-color:#000;flex:none}@media(max-width:899px){.netc{order:-1}}#paper .rc-t td div{font-size:11px!important}#paper .tot{display:flex;justify-content:space-between;padding:1px 0;font-size:12px}#paper .tot.grand{border-color:#000;font-size:17px;font-weight:700}#paper .tot.grand .num{font-size:17px}
 #paper .w58{padding:2mm 5mm 6mm}#paper .w58 .rc-t :is(td,th):nth-child(3){display:none}#paper .w58 .receipt{font-size:11px}
 #paper .slip{font-weight:600}#paper .slip h4{font:700 30px/1.1 var(--f-body);margin:0}#paper .slip p{margin:2px 0;font-size:13px}#paper .slip ul{list-style:none;margin:6px 0 0;padding:6px 0 0;border-top:1px dashed #000}#paper .slip li{font-size:18px;line-height:1.25;padding:4px 0}#paper .slip li small{display:block;font-size:15px;font-weight:700}
 .ln.new{animation:print .36s cubic-bezier(.2,.8,.2,1)}@keyframes print{from{height:0;min-height:0;opacity:0}to{height:46px}}
@@ -633,7 +633,7 @@ const waiting = () => S.orders.filter(o=>o.day===today() && o.status!=='cancelle
 const ticket = o => `<div class="ticket"><div class="top">${esc(o.customer?.name||'#'+pad(o.no,4))}<span>${tfmt(o.at)}</span></div><ul>${o.items.map(i=>`<li>${esc(i.qty)} × ${esc(i.name)}${i.note?`<em>${esc(i.note)}</em>`:''}</li>`).join('')}</ul><button data-act="made" data-id="${esc(o.id)}" ${S.write?'':'disabled'}>Ready</button></div>`;
 const NET = () => window.ARCHIVE?.net?.() || {on:true,waiting:0,stuck:0,ready:false};
 const bills_ = n => `${n} bill${n===1?'':'s'}`;
-const netChip = () => { const n=NET(); return n.on&&!n.waiting ? '' : `<button class="chip netc" data-act="netinfo" role="status">${n.on?(n.stuck?`${bills_(n.stuck)} not uploaded`:`Uploading ${bills_(n.waiting)}`):`No internet${n.waiting?` · ${n.waiting} saved here`:''}`}</button>`; };
+const netChip = () => { const n=NET(); return n.on&&!n.waiting ? '' : `<button class="chip netc" data-act="netinfo" role="status">${n.on?(n.stuck?`${bills_(n.stuck)} not uploaded`:`Uploading ${bills_(n.waiting)}`):wide.matches?`No internet${n.waiting?` · ${n.waiting} saved here`:''}`:`Offline${n.waiting?` · ${n.waiting}`:''}`}</button>`; };
 const netNote = () => { const n=NET(); return n.on&&!n.waiting ? '' : `<div class="notice" role="status" style="margin-bottom:16px">${n.on?'':'No internet. '}${n.waiting?`${bills_(n.waiting)} on this device ${n.waiting===1?'has':'have'} not uploaded yet. Keep the app installed and stay signed in.`:'You are seeing only what is on this device.'}</div>`; };
 function strip(){
   const n = waiting().length;

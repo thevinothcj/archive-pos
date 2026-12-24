@@ -53,7 +53,8 @@ final class AppLock {
     private func lock() {
         locked = true
         show(button: true)
-        if UIApplication.shared.applicationState != .background { ask() }
+        // Face ID only answers an app that is fully open. While it is still opening, returned() asks a moment later
+        if UIApplication.shared.applicationState == .active { ask() }
     }
 
     private func show(button: Bool) {
@@ -76,8 +77,11 @@ final class AppLock {
 
     private func check(reason: String, done: @escaping (Bool) -> Void) {
         asking = true
-        LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { ok, _ in
+        LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { ok, error in
             DispatchQueue.main.async {
+                #if DEBUG
+                try? "\(reason): \(ok) \(error.map { "\($0)" } ?? "")".write(to: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("lock.txt"), atomically: true, encoding: .utf8)
+                #endif
                 done(ok)
                 // the system sheet closing also counts as "coming back": let that pass first
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.asking = false }

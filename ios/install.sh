@@ -2,6 +2,8 @@
 # Installs Archive Coffee straight onto an iPhone or iPad plugged in to this Mac, using the Apple account signed in to Xcode.
 # It adds that device to the Apple developer team, works in a temporary folder and deletes it afterwards.
 set -uo pipefail
+# which version of the project to use: the live one unless another is named
+BRANCH=${1:-main}; case "$BRANCH" in *[!A-Za-z0-9._-]*) echo "STOPPED: bad version name"; exit 1;; esac
 say() { printf '\n==> %s\n' "$1"; }
 stop() { printf '\nSTOPPED: %s\n' "$1"; exit 1; }
 
@@ -28,7 +30,7 @@ echo "Found: $NAME ($MODEL)"
 [ "$DEVMODE" != disabled ] || stop "Turn on Developer Mode on the iPhone: Settings > Privacy & Security > Developer Mode. It restarts. Then run this again."
 
 say "Downloading the app project"
-curl -fsSL https://github.com/thevinothcj/archive-pos/archive/refs/heads/main.tar.gz | tar -xz -C "$WORK" --strip-components 1 || stop "The download failed. Check your internet."
+curl -fsSL https://github.com/thevinothcj/archive-pos/archive/refs/heads/$BRANCH.tar.gz | tar -xz -C "$WORK" --strip-components 1 || stop "The download failed. Check your internet."
 
 say "Building it for your iPhone (a few minutes, keep it unlocked)"
 if ! xcodebuild build -project "$WORK/ios/Archive.xcodeproj" -scheme Archive -configuration Release -destination "id=$UDID" -derivedDataPath "$WORK/dd" \

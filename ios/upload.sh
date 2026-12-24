@@ -2,6 +2,8 @@
 # Builds Archive Coffee on this Mac and sends it to TestFlight, using the Apple account signed in to Xcode.
 # It works in a temporary folder and deletes it afterwards.
 set -uo pipefail
+# which version of the project to use: the live one unless another is named
+BRANCH=${1:-main}; case "$BRANCH" in *[!A-Za-z0-9._-]*) echo "STOPPED: bad version name"; exit 1;; esac
 say() { printf '\n==> %s\n' "$1"; }
 stop() { printf '\nSTOPPED: %s\n' "$1"; exit 1; }
 
@@ -15,7 +17,7 @@ MAJOR=${VERSION#Xcode }; MAJOR=${MAJOR%%.*}
 
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 say "Downloading the app project"
-curl -fsSL https://github.com/thevinothcj/archive-pos/archive/refs/heads/main.tar.gz | tar -xz -C "$WORK" --strip-components 1 || stop "The download failed. Check your internet."
+curl -fsSL https://github.com/thevinothcj/archive-pos/archive/refs/heads/$BRANCH.tar.gz | tar -xz -C "$WORK" --strip-components 1 || stop "The download failed. Check your internet."
 
 build() {
   xcodebuild archive -project "$WORK/ios/Archive.xcodeproj" -scheme Archive -configuration Release -destination 'generic/platform=iOS' \

@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="archive."><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#ffffff"><meta name="robots" content="noindex">
-<script src="store.js"></script>
+<script src="store.js"></script><script src="print.js"></script>
 <style>
 :root{
   --forest:#000; --bronze:#000; --bronze-soft:#ececec;
@@ -310,7 +310,7 @@ main.till{padding:0;overflow:hidden;display:flex;flex-direction:column;height:ca
   body>*:not(#paper){display:none!important}
   #paper{display:block;color:#000}#paper *{color:#000!important;background:none!important;-webkit-print-color-adjust:exact}
 }
-#paper.measure{display:block;position:absolute;left:-9999px;top:0}
+#paper.measure{display:block;position:absolute;left:-9999px;top:0;color:#000}#paper.direct .pg{padding:0 0 2mm!important}
 #paper .pg{box-sizing:border-box;width:var(--pw);padding:3mm 4mm 6mm;break-after:page;break-inside:avoid;font-family:var(--f-body);font-weight:500}#paper .pg:last-child{break-after:auto}
 #paper .receipt{margin:0;padding:0;border:0;border-radius:0;font-size:12px;line-height:1.35}
 #paper .rc-h,#paper .rc-meta,#paper .rc-foot{border-color:#000}#paper .rc-h small,#paper .rc-meta,#paper .rc-t th,#paper .rc-words{font-size:11px}#paper .rc-meta{grid-template-columns:1fr}#paper .rc-meta div:nth-child(even){text-align:left}
@@ -530,7 +530,7 @@ const S = {
 
 /* ================= data ================= */
 async function boot(){
-    render();
+    render(); window.ARCHIVE?.onNet?.(()=>render());
   try{
     const user = await claude.use('user');
     S.user = user;
@@ -631,9 +631,13 @@ const beans = pid => { const seen={}, out=[]; for(const o of S.orders) for(const
 const vegDot = p => p.veg===undefined ? '' : `<i class="veg ${p.veg?'':'n'}" title="${p.veg?'Veg':'Non-veg'}"></i>`;
 const waiting = () => S.orders.filter(o=>o.day===today() && o.status!=='cancelled' && !o.made).reverse();
 const ticket = o => `<div class="ticket"><div class="top">${esc(o.customer?.name||'#'+pad(o.no,4))}<span>${tfmt(o.at)}</span></div><ul>${o.items.map(i=>`<li>${esc(i.qty)} × ${esc(i.name)}${i.note?`<em>${esc(i.note)}</em>`:''}</li>`).join('')}</ul><button data-act="made" data-id="${esc(o.id)}" ${S.write?'':'disabled'}>Ready</button></div>`;
+const NET = () => window.ARCHIVE?.net?.() || {on:true,waiting:0,stuck:0,ready:false};
+const bills_ = n => `${n} bill${n===1?'':'s'}`;
+const netChip = () => { const n=NET(); return n.on&&!n.waiting ? '' : `<button class="chip netc" data-act="netinfo" role="status">${n.on?(n.stuck?`${bills_(n.stuck)} not uploaded`:`Uploading ${bills_(n.waiting)}`):`No internet${n.waiting?` · ${n.waiting} saved here`:''}`}</button>`; };
+const netNote = () => { const n=NET(); return n.on&&!n.waiting ? '' : `<div class="notice" role="status" style="margin-bottom:16px">${n.on?'':'No internet. '}${n.waiting?`${bills_(n.waiting)} on this device ${n.waiting===1?'has':'have'} not uploaded yet. Keep the app installed and stay signed in.`:'You are seeing only what is on this device.'}</div>`; };
 function strip(){
   const n = waiting().length;
-  return `<div class="strip"><button class="rf" data-act="refresh" aria-label="Refresh parked orders">${I.refresh}</button><div class="seg from" role="group" aria-label="Where the order came from">${['Counter',...APPS].map(a=>`<button data-act="from" data-v="${a}" aria-pressed="${a==='Counter'?!onApp():S.otype===a}">${a}</button>`).join('')}</div>${S.parked.length?`<div class="chips">${S.parked.map(p=>`<button class="chip" data-act="resume" data-id="${esc(p.id)}">${esc(p.label)} · ${inr(p.total)}</button>`).join('')}</div>`:''}<div class="apps">${APPS.map(a=>appLink(a)).join('')}</div>
+  return `<div class="strip"><button class="rf" data-act="refresh" aria-label="Refresh parked orders">${I.refresh}</button><div class="seg from" role="group" aria-label="Where the order came from">${['Counter',...APPS].map(a=>`<button data-act="from" data-v="${a}" aria-pressed="${a==='Counter'?!onApp():S.otype===a}">${a}</button>`).join('')}</div>${netChip()}${S.parked.length?`<div class="chips">${S.parked.map(p=>`<button class="chip" data-act="resume" data-id="${esc(p.id)}">${esc(p.label)} · ${inr(p.total)}</button>`).join('')}</div>`:''}<div class="apps">${APPS.map(a=>appLink(a)).join('')}</div>
     <button class="bell" data-act="queue" aria-label="${n} order${n===1?'':'s'} to make">${I.bell}${n?`<b>${n}</b>`:''}</button></div>`;
 }
 
@@ -707,20 +711,20 @@ function vOrders(){
   const all = dayOrders(S.oDay);
   const q = S.oQ.trim().toLowerCase();
   let list = all.filter(o => S.oFilter==='all' || (S.oFilter==='cancelled' ? o.status==='cancelled' : o.status!=='cancelled'));
-  if(q) list = list.filter(o => (o.bill||'').toLowerCase().includes(q) || (o.ref||'').toLowerCase().includes(q) || (o.customer?.name||'').toLowerCase().includes(q) || (o.customer?.phone||'').includes(q) || o.items.some(i=>i.name.toLowerCase().includes(q)));
+  if(q) list = list.filter(o => (o.bill||'').toLowerCase().includes(q) || (o.printedAs||'').toLowerCase().includes(q) || (o.ref||'').toLowerCase().includes(q) || (o.customer?.name||'').toLowerCase().includes(q) || (o.customer?.phone||'').includes(q) || o.items.some(i=>i.name.toLowerCase().includes(q)));
   const paid = all.filter(o=>o.status!=='cancelled');
   const rev = paid.reduce((s,o)=>s+o.total,0);
   const byT = {}; paid.forEach(o=>{ byT[o.tender]=(byT[o.tender]||0)+o.total-(o.deposit||0); if(o.deposit) byT.Deposits=(byT.Deposits||0)+o.deposit; });
   names(list.map(o=>o.by));
   return `<div class="page-head"><div><h1 class="h-page">Orders</h1><div class="sub">${S.oDay===today()?'Today':dfmt(S.oDay+'T00:00')}</div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="date" class="inp" id="o-day" style="width:auto" value="${S.oDay}" max="${today()}" data-in="oday"><button class="btn" data-act="exportday">${I.down}Export</button></div></div>
-  ${loadingOld(S.oDay)?OLD_NOTE:''}<div class="summary-strip"><span>Orders <b>${paid.length}</b></span><span>Revenue <b>${inr(rev)}</b></span>${Object.entries(byT).map(([k,v])=>`<span>${esc(k)} <b>${inr(v)}</b></span>`).join('')}</div>
+  ${netNote()}${loadingOld(S.oDay)?OLD_NOTE:''}<div class="summary-strip"><span>Orders <b>${paid.length}</b></span><span>Revenue <b>${inr(rev)}</b></span>${Object.entries(byT).map(([k,v])=>`<span>${esc(k)} <b>${inr(v)}</b></span>`).join('')}</div>
   <div class="toolbar"><div class="search">${I.search}<input class="inp" id="o-q" placeholder="Search bill, customer, phone or item" value="${esc(S.oQ)}" data-in="oq"></div>
     <div class="chips">${[['all','All'],['paid','Paid'],['cancelled','Cancelled']].map(([k,l])=>`<button class="chip" data-act="ofilter" data-v="${k}" aria-pressed="${S.oFilter===k}">${l}</button>`).join('')}</div></div>
   ${list.length ? `<div class="orders">${list.map(o => `<button class="order ${o.status==='cancelled'?'cx':''}" data-act="openorder" data-id="${o.id}">
       <div class="t"><span class="no">#${pad(o.no,4)}</span> <span class="meta">· ${esc(o.customer?.name||'Walk-in')} · ${tfmt(o.at)}</span></div><div class="tot2">${inr(o.total)}</div>
       <div class="its">${o.items.map(i=>`${i.qty}× ${esc(i.name)}`).join(', ')}</div>
-      <div class="tags"><span class="pill">${esc(o.seat||o.type)}</span><span class="pill br">${esc(o.ref||o.tender)}</span>${o.status==='cancelled'?'<span class="pill bad">Cancelled</span>':o.made?'':o.day===today()?'<span class="pill warn">To make</span>':''}<span class="pill" style="background:transparent">by ${esc(S.peopleNames[o.by]||'staff')}</span></div></button>`).join('')}</div>`
+      <div class="tags">${o.pending?'<span class="pill warn">Waiting to upload</span>':''}${o.check&&S.owner?'<span class="pill bad">Please check</span>':''}<span class="pill">${esc(o.seat||o.type)}</span><span class="pill br">${esc(o.ref||o.tender)}</span>${o.status==='cancelled'?'<span class="pill bad">Cancelled</span>':o.made?'':o.day===today()?'<span class="pill warn">To make</span>':''}<span class="pill" style="background:transparent">by ${esc(S.peopleNames[o.by]||'staff')}</span></div></button>`).join('')}</div>`
     : `<div class="card empty"><b>No orders${S.oDay===today()?' yet today':' on this day'}</b><span>Bills you charge on the POS appear here.</span></div>`}`;
 }
 
@@ -750,7 +754,7 @@ function vAnalytics(){
   const barList = (obj) => { const tot=Object.values(obj).reduce((a,b)=>a+b,0)||1; const ents=Object.entries(obj).sort((a,b)=>b[1]-a[1]); return ents.length?`<div class="bars">${ents.map(([k,v])=>`<div class="bar-row"><span>${esc(k)}</span><div class="track"><div class="fill" style="width:${(v/tot*100).toFixed(1)}%"></div></div><span class="num">${inr(v)}</span></div>`).join('')}</div>`:'<div style="color:var(--muted);font-size:13px">No sales in this range.</div>'; };
   return `<div class="page-head"><div><h1 class="h-page">Analytics</h1><div class="sub">${rg.label} · cancelled bills excluded</div></div><button class="btn" data-act="exportrange">${I.down}Export CSV</button></div>
   <div class="chips" style="margin-bottom:16px">${[['today','Today'],['week','This week'],['month','This month'],['year','This year'],['all','All']].map(([k,l])=>`<button class="chip" data-act="arange" data-v="${k}" aria-pressed="${S.aRange===k}">${l}</button>`).join('')}</div>
-  ${loadingOld(rg.from)?OLD_NOTE:''}
+  ${netNote()}${loadingOld(rg.from)?OLD_NOTE:''}
   <div class="stats">
     <div class="stat"><div class="eyebrow">Revenue</div><div class="v">${inrk(rev)}</div><div class="d num">${inr(rev)}</div></div>
     <div class="stat"><div class="eyebrow">Orders</div><div class="v">${os.length}</div><div class="d">${cx} cancelled</div></div>
@@ -919,6 +923,7 @@ function vStaffForm(m){
 function vSettings(){
   if(S.setPane==='products') return vProducts();
   if(S.setPane==='printer') return vPrinter();
+  if(S.setPane==='lock' && window.APPLOCK?.has()) return vLock();
   if(S.setPane==='staff' && S.owner) return vStaff();
   if(S.setPane==='payroll' && S.owner) return vPayroll();
   const c = S.cfg, ro = !S.owner;
@@ -929,6 +934,7 @@ function vSettings(){
     <button class="set-item" data-act="setpane" data-v="products"><span class="ic">${I.tag}</span><span style="flex:1"><b>Manage menu</b><span>${S.products.length} product${S.products.length===1?'':'s'} · names, categories, prices</span></span>›</button>
     <div class="set-item" style="cursor:default;flex-wrap:wrap"><span class="ic">${I.store}</span><span style="flex:1;min-width:170px"><b>Swiggy and Zomato</b><span>Open their order screens. Sign in once on this device.</span></span><span class="apps" style="display:flex;gap:8px;flex-wrap:wrap">${APPS.map(a=>appLink(a)).join('')}</span></div>
     <button class="set-item" data-act="setpane" data-v="printer"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z"/></svg></span><span style="flex:1"><b>Printer</b><span>Paper size, automatic printing, test bill</span></span>›</button>
+    ${window.APPLOCK?.has()?`<button class="set-item" data-act="setpane" data-v="lock"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.500" width="14" height="10" rx="2"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3"/></svg></span><span style="flex:1"><b>App lock</b><span>Face ID or Touch ID on this device</span></span>›</button>`:''}
     <button class="set-item" data-act="nav" data-v="inventory"><span class="ic">${I.stock}</span><span style="flex:1"><b>Materials</b><span>Stock you track and reorder</span></span>›</button>
     <button class="set-item" data-act="nav" data-v="purchase"><span class="ic">${I.truck}</span><span style="flex:1"><b>Vendors & purchases</b><span>Suppliers you buy from</span></span>›</button>
     <button class="set-item" data-act="welcomeshow"><span class="ic">${I.store}</span><span style="flex:1"><b>Play the opening</b><span>The screen staff see when they open the app</span></span>›</button>
@@ -970,6 +976,13 @@ function vSettings(){
     ${ro?'':'<div><button class="btn primary" type="submit">Save store details</button></div>'}
   </form>`;
 }
+function vLock(){
+  if(!S.lock && !S.lockAsk){ S.lockAsk=true; APPLOCK.get().then(r=>{ S.lock=r; render(); }).catch(()=>{}); }
+  const l=S.lock||{minutes:0,kind:'Face ID'};
+  return `<div class="page-head"><div><button class="btn sm ghost" data-act="setpane" data-v="" style="padding-left:0">‹ Settings</button><h1 class="h-page">App lock</h1><div class="sub">For this device only.</div></div></div>
+  <div class="panel" style="display:flex;flex-direction:column;gap:16px"><div class="field"><label>Lock when nobody has touched it for</label><div class="seg" style="max-width:480px">${[[0,'Off'],[1,'1 min'],[5,'5 min'],[15,'15 min']].map(([m,t])=>`<button data-act="lockset" data-v="${m}" aria-pressed="${l.minutes===m}">${t}</button>`).join('')}</div></div>
+  <div class="notice">Unlock with ${esc(l.kind)} or this device’s passcode. It also locks each time the app is opened. A bill in progress stays as it was. Anyone whose ${esc(l.kind)} is set up on this device can unlock it.</div></div>`;
+}
 function vProducts(){
   const cats = [...new Set(S.products.map(p=>p.category||'General'))];
   return `<div class="page-head"><div><button class="btn sm ghost" data-act="setpane" data-v="" style="padding-left:0">‹ Settings</button><h1 class="h-page">Menu</h1><div class="sub">${S.products.length} products in ${cats.length} categor${cats.length===1?'y':'ies'}${S.owner?'':'. Hide a drink when it runs out. Only the Superadmin can change drinks and prices.'}</div></div>${S.owner?`<button class="btn primary" data-act="prodnew">${I.plus}Add drink</button>`:''}</div>
@@ -1008,11 +1021,11 @@ function renderModal(){
   if(m.kind==='receipt'){
     const o = S.orders.find(x=>x.id===m.id) || m.order; if(!o){ closeModal(); return; }
     names([o.by]);
-    h = `<div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><div><h3 id="mh">${m.fresh?'Bill saved':'Bill #'+pad(o.no,4)}</h3><p>${m.fresh?`${inr(o.total-(o.deposit||0))} by ${esc(o.tender)}${o.change?` · return ${inr(o.change)} change`:''}`:`${dfmt(o.at)}, ${tfmt(o.at)}`}</p></div><button class="x" data-act="mclose" aria-label="Close">${I.x}</button></div>
-      <div style="padding-top:16px">${receiptHTML(o)}</div>
+    h = `<div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><div><h3 id="mh">${m.fresh?(o.pending?'Bill saved on this device':'Bill saved'):'Bill #'+pad(o.no,4)}</h3><p>${m.fresh?`${inr(o.total-(o.deposit||0))} by ${esc(o.tender)}${o.change?` · return ${inr(o.change)} change`:''}`:`${dfmt(o.at)}, ${tfmt(o.at)}`}</p></div><button class="x" data-act="mclose" aria-label="Close">${I.x}</button></div>
+      ${o.pending?'<div class="m-body" style="padding-bottom:0"><div class="notice">It uploads by itself when the internet is back. You can print it now.</div></div>':''}${o.check&&S.owner?`<div class="m-body" style="padding-bottom:0"><div class="notice"><b>Please check this bill.</b> It was taken without internet, and its ${esc(o.check.join(', '))} did not match your settings when it uploaded.</div></div>`:''}${o.printedAs?`<div class="m-body" style="padding-bottom:0"><div class="notice">The customer’s copy says ${esc(o.printedAs)}.</div></div>`:''}<div style="padding-top:16px">${receiptHTML(o)}</div>
       ${m.confirmCancel?`<div class="m-body"><div class="notice">Cancel bill #${pad(o.no,4)}? It stays in your records, marked cancelled, and is left out of revenue.</div></div>`:''}
       <div class="m-foot">
-        ${o.status!=='cancelled'&&S.write&&!m.fresh&&(S.owner||o.day===today())?(m.confirmCancel?`<button class="btn" data-act="cancelno">Keep bill</button><button class="btn danger" data-act="cancelyes">Cancel bill</button>`:`<button class="btn danger" data-act="cancelask">Cancel bill</button>`):''}
+        ${o.status!=='cancelled'&&S.write&&!m.fresh&&!o.pending&&(S.owner||o.day===today())?(m.confirmCancel?`<button class="btn" data-act="cancelno">Keep bill</button><button class="btn danger" data-act="cancelyes">Cancel bill</button>`:`<button class="btn danger" data-act="cancelask">Cancel bill</button>`):''}
         ${o.customer?.phone?`<button class="btn" data-act="copymsg">Copy WhatsApp message</button>`:''}
         <button class="btn" data-act="printslip">Print drink slip</button><button class="btn" data-act="printbill">Print bill</button>
         <button class="btn" data-act="dlreceipt">${I.down}Download receipt</button>
@@ -1104,14 +1117,20 @@ function receiptHTML(o, standalone){
 
 /* ================= printing ================= */
 /* kept on each device, because each counter has its own printer */
-const PR = { get(){ try{ return {w:80,auto:false,slip:false,...JSON.parse(localStorage.getItem('archive.print')||'{}')}; }catch(e){ return {w:80,auto:false,slip:false}; } },
+const PR = { get(){ try{ return {w:80,auto:false,slip:false,ip:'',...JSON.parse(localStorage.getItem('archive.print')||'{}')}; }catch(e){ return {w:80,auto:false,slip:false,ip:''}; } },
   set(v){ try{ localStorage.setItem('archive.print',JSON.stringify({...PR.get(),...v})); }catch(e){} } };
 const slipHTML = o => `<h4>#${pad(o.no,4)}</h4><p>${esc(o.type)}${o.ref?' · '+esc(o.ref):''} · ${tfmt(o.at)}</p>${o.customer?.name?`<p style="font-size:18px">${esc(o.customer.name)}</p>`:''}<ul>${o.items.map(i=>`<li>${esc(i.qty)} × ${esc(i.name)}${i.note?`<small>${esc(i.note)}</small>`:''}</li>`).join('')}</ul>`;
-async function printOrder(o, what){
-  const c = PR.get(), w = Number(c.w)===58?58:80; document.getElementById('paper')?.remove(); document.getElementById('paper-size')?.remove();
+const direct = () => !PR.skip && window.PRINTER?.has() && PR.get().ip;
+async function printOrder(o, what, first){
+  const c = PR.get(), w = Number(c.w)===58?58:80, d = direct(); document.getElementById('paper')?.remove(); document.getElementById('paper-size')?.remove();
   const el = document.createElement('div'); el.id='paper'; el.className='measure'; el.style.setProperty('--pw',w+'mm');
   el.innerHTML = what==='pay'?`<div class="pg pbill w${w}">${payslipHTML(o)}</div>`:(what!=='slip'?`<div class="pg pbill w${w}">${receiptHTML(o,true)}</div>`:'')+(what!=='bill'?`<div class="pg slip w${w}">${slipHTML(o)}</div>`:'');
   document.body.append(el); try{ await document.fonts.ready; }catch(e){}
+  if(d){ /* straight to the printer: the paper's printable width, with no margins of its own */
+    el.classList.add('direct'); el.style.setProperty('--pw',(w===58?48:72)+'mm'); let err;
+    try{ const pics=[...el.querySelectorAll('.pg')].map(x=>PRINTER.draw(x,w===58?384:576)); el.remove(); toast('Printing…'); await PRINTER.job(c.ip,pics,first); toast('Printed'); return true; }
+    catch(e){ err=e; } el.remove(); toast(err.code?PRINTER.say(err):'Could not print'); if(first || err.code!=='unreachable') return false;
+    await new Promise(r=>setTimeout(r,1500)); PR.skip=true; try{ return await printOrder(o,what); }finally{ PR.skip=false; } }
   const mm = q => { const x=el.querySelector(q); return x?Math.ceil(x.getBoundingClientRect().height*25.4/96)+3:0; };
   const st = document.createElement('style'); st.id='paper-size'; st.textContent=`@page{margin:0}@page bill{size:${w}mm ${Math.max(w,mm('.pbill'))}mm;margin:0}@page slip{size:${w}mm ${Math.max(w,mm('.slip'))}mm;margin:0}#paper .pbill{page:bill}#paper .slip{page:slip}`;
   document.head.append(st); el.className=''; window.print();
@@ -1124,8 +1143,10 @@ function vPrinter(){
     <div class="field"><label>Paper width</label>${seg('prw',[[80,'80 mm (3 inch)'],[58,'58 mm (2 inch)']],c.w)}</div>
     <div class="field"><label>Print as soon as a bill is saved</label>${seg('prauto',[[1,'On'],['','Off']],c.auto?1:'')}</div>
     <div class="field"><label>Also print a drink slip for the barista</label>${seg('prslip',[[1,'On'],['','Off']],c.slip?1:'')}</div>
+    ${window.PRINTER?.has()?`<div class="field"><label for="pr-ip">Print straight to this printer</label><div style="display:flex;gap:8px;flex-wrap:wrap;max-width:420px"><input class="inp num" id="pr-ip" style="flex:1;min-width:150px" inputmode="decimal" placeholder="e.g. 192.168.1.50" value="${esc(c.ip)}" autocomplete="off"><button class="btn" data-act="prip">Save</button><button class="btn" data-act="prfind" ${S.finding?'disabled':''}>${S.finding?'Looking…':'Find printer'}</button></div>
+      ${S.found?`<div class="mods" style="margin-top:8px">${S.found.length?S.found.map((p,i)=>`<button class="chip" data-act="prpick" data-v="${i}" aria-pressed="${p.host===c.ip}">${esc(p.name)} · ${esc(p.host)}</button>`).join(''):'<span style="color:var(--muted)">None found. Check that the printer is on the same Wi-Fi, or type its address from its status sheet.</span>'}</div>`:''}<small style="color:var(--muted)">${c.ip?'Bills print with no print window. Clear the box and save to go back to the print window.':'Leave empty to use the normal print window.'}</small></div>`:''}
     <div><button class="btn primary" data-act="prtest">Print a test bill</button></div>
-    <div class="notice"><b>On a Mac:</b> add the printer in System Settings &gt; Printers &amp; Scanners.<br><b>On an iPhone or iPad:</b> the printer must support AirPrint and be on the same Wi-Fi.<br>Then print a test bill and pick the receipt printer when the print window opens.</div>
+    <div class="notice" ${direct()?'hidden':''}><b>On a Mac:</b> add the printer in System Settings &gt; Printers &amp; Scanners.<br><b>On an iPhone or iPad:</b> the printer must support AirPrint and be on the same Wi-Fi.<br>Then print a test bill and pick the receipt printer when the print window opens.</div>
   </div>`;
 }
 
@@ -1142,7 +1163,7 @@ async function charge(){
   if(S.tender==='Cash' && !app && S.paid!=='' && !(paid>=t.total)){ toast('The cash received is less than the total'); $('#c-paid')?.focus(); return; }
   const order = { type:S.otype, ref:app?S.ref.trim():'', tender:by, customer:{name:S.cust.name.trim(),phone:S.cust.phone.trim()},
     items:cart.map(i=>({pid:i.pid,name:i.name,qty:i.qty,rate:i.rate,note:i.note||'',bean:i.bean||''})), subtotal:t.sub, discount:t.disc, tax:t.tax, gstRate:Number(S.cfg.gstRate)||0, gstInclusive:!!S.cfg.gstInclusive,
-    roundOff:t.roundOff, total:t.total, cashReceived:S.tender==='Cash'&&paid?paid:null, change:S.tender==='Cash'&&paid>due(t.total)?r2(paid-due(t.total)):0, deposit:Math.min(t.total,Number(S.dep)||0), made:false, by:S.me?.id||null, status:'paid' };
+    roundOff:t.roundOff, total:t.total, cashReceived:S.tender==='Cash'&&paid?paid:null, change:S.tender==='Cash'&&paid>due(t.total)?r2(paid-due(t.total)):0, deposit:Math.min(t.total,Number(S.dep)||0), made:false, by:S.me?.id||null, status:'paid', ...(t.pct?{cardPct:t.pct,cardFee:t.fee,cardOnBill:t.onBill}:{}) };
   const sig = JSON.stringify([order.items,order.customer,order.type,order.ref,order.tender,order.discount,order.total]);
   if(S.try?.sig!==sig) S.try = {sig, id:rid()+'-'+Math.random().toString(36).slice(2,8)};
   const id = S.try.id;
@@ -1176,7 +1197,7 @@ function receiptFile(o){
 }
 
 /* these save something, so a second tap waits for the first to finish */
-const ONCE = new Set(['purrecv','purpay','park','made','unmade','cancelyes','pettycancel','advcancel','slipcancel','prodelyes','matdelyes','staffrole','staffactive','prodhide','charge']); let saving=false;
+const ONCE = new Set(['purrecv','purpay','park','made','unmade','cancelyes','pettycancel','advcancel','slipcancel','prodelyes','matdelyes','staffrole','staffactive','prodhide','lockset','charge']); let saving=false;
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if(!el) return;
   if(!ONCE.has(el.dataset.act)) return act(el);
@@ -1236,7 +1257,11 @@ async function act(el){
     case 'exportinv': download(`inventory-${today()}.csv`, csv([['Material','Category','Unit','On hand','Reorder at','Cost per unit','Value'],...S.materials.map(x=>[x.name,x.category||'',x.unit||'',x.onHand||0,x.reorder||'',x.cost||0,r2((x.onHand||0)*(x.cost||0))])]), 'text/csv'); break;
     case 'arange': S.aRange=v; render(); break;
     case 'printbill': case 'printslip': { const o=S.orders.find(x=>x.id===m.id)||m.order; if(o) printOrder(o, a==='printslip'?'slip':'bill'); break; }
-    case 'prtest': printOrder(SAMPLE(), PR.get().slip?'both':'bill'); break;
+    case 'prtest': printOrder(SAMPLE(), PR.get().slip?'both':'bill', true); break;
+    case 'prip': { const h=$('#pr-ip').value.trim(); if(h && !PRINTER.good(h)){ toast('Type the printer address like 192.168.1.50'); break; } PR.set({ip:h}); render(); toast(h?'Saved. Print a test bill to check it.':'Using the print window'); break; }
+    case 'prfind': S.finding=true; S.found=null; render(); try{ S.found=await PRINTER.find(); }catch(e){ S.found=[]; } S.finding=false; render(); break;
+    case 'prpick': { const p=S.found?.[v]; if(p){ PR.set({ip:p.host}); document.activeElement?.blur(); render(); toast('Saved. Print a test bill to check it.'); } break; }
+    case 'lockset': try{ const r=await APPLOCK.set(Number(v)); if(r.error) toast(r.error==='none'?'Set a passcode or Face ID on this device first.':'Not changed'); else { S.lock=r; toast(r.minutes?'App lock is on':'App lock is off'); } }catch(e){ toast('Not changed'); } render(); break;
     case 'prw': PR.set({w:Number(v)}); render(); break;
     case 'prauto': PR.set({auto:!!v}); render(); break;
     case 'prslip': PR.set({slip:!!v}); render(); break;
@@ -1272,6 +1297,7 @@ async function act(el){
     case 'lrm': if(m.lines.length>1){ m.lines.splice(el.dataset.ix,1); renderModal(); } break;
     case 'purpay': { const p=S.purchases.find(x=>x.id===m.id); const amt=num($('#pay-amt').value); if(!(amt>0)){toast('Enter an amount above zero');break;} if(amt>r2(p.total-(p.paid||0))){toast('That is more than you owe on this bill');break;} const {id:_,...body}=p; await save('purchases/'+p.id,{...body,paid:r2((p.paid||0)+amt)},`Payment of ${inr(amt,2)} recorded`); renderModal(); break; }
     case 'purrecv': { const p=S.purchases.find(x=>x.id===m.id); const {id:_,...body}=p; if(await save('purchases/'+p.id,{...body,status:'received',receivedAt:new Date().toISOString()})){ await addStock(p.items); toast('Received. Stock updated.'); renderModal(); } break; }
+    case 'netinfo': { const n=NET(); toast(n.on?(n.stuck?'Trying those bills again':'Uploading now'):n.ready?'You can keep billing. Bills upload by themselves when the internet is back.':'Billing needs the internet once on this device first.'); ARCHIVE.upload?.(); break; }
     case 'welcomeshow': archiveOpen(); break;
     case 'queue': openModal({kind:'queue'}); break;
     case 'account': openModal({kind:'account'}); break;
@@ -1279,7 +1305,7 @@ async function act(el){
     case 'from': if(v==='Counter') resetType(); else S.otype=v; render(); break;
     case 'refresh': try{ const r=await S.db.collection('parked').get(); S.parked=r.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.at<b.at?-1:1); render(); toast('Up to date'); }catch(e){ toast('Could not refresh'); } break;
     case 'backup': el.disabled=true; try{ download(`archive-backup-${today()}.json`, await ARCHIVE.backup(), 'application/json'); }catch(e){ toast(ARCHIVE.say(e)); } el.disabled=false; break;
-    case 'signout': try{ await ARCHIVE.signOut(); }catch(e){ toast('No connection. You are still signed in.'); } break;
+    case 'signout': try{ await ARCHIVE.signOut(); }catch(e){ toast(e.code==='pending'?ARCHIVE.say(e):'No connection. You are still signed in.'); } break;
     case 'staffnew': openModal({kind:'staff'}); break;
     case 'staffopen': openModal({kind:'staff',id}); break;
     case 'staffrole': case 'staffactive': try{ S.staff=await ARCHIVE.staff(a==='staffrole'?{op:'role',id:m.id,role:v}:{op:'active',id:m.id,active:v==='1'}); render(); toast('Saved'); }catch(e){ toast(ARCHIVE.say(e)); } break;

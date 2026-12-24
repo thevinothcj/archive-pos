@@ -1,12 +1,12 @@
 # Compiles the iPad and iPhone app, opens it on simulators and saves what it shows to the ios-check branch
 name: iOS app check
-on: { push: { branches: [main], paths: ['ios/**', '.github/workflows/ios-check.yml'] }, workflow_dispatch: {} }
+on: { push: { branches: [main, app-features], paths: ['ios/**', '.github/workflows/ios-check.yml'] }, workflow_dispatch: {} }
 permissions: { contents: write }
 concurrency: { group: ios-check, cancel-in-progress: true }
 jobs:
   check:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Use Xcode 26, which Apple requires
@@ -25,7 +25,25 @@ jobs:
           for kind in "iPad" "iPhone"; do
             ID=$(xcrun simctl list devices available | grep "$kind" | head -1 | grep -oE '[0-9A-F-]{36}')
             xcrun simctl bootstatus $ID -b >/dev/null; xcrun simctl install $ID $APP; xcrun simctl launch $ID com.thevinothcj.archivepos | tee -a out/log.txt
-            sleep 25; xcrun simctl io $ID screenshot out/$kind.png; xcrun simctl shutdown $ID
+            sleep 25; xcrun simctl io $ID screenshot out/$kind.png
+            # a pretend printer on this Mac: notes what arrives and answers one byte
+            python3 -c "
+          import socket
+          s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(('127.0.0.1',9100)); s.listen(5); s.settimeout(45)
+          try:
+              c,_=s.accept(); d=c.recv(4096); open('out/printer-$kind.txt','wb').write(d); c.sendall(b'\\x00'); c.recv(10)
+          except Exception as e: open('out/printer-$kind.txt','w').write('nothing: '+str(e))
+          " & P=$!
+            dns-sd -R "Pretend printer" _pdl-datastream._tcp local 9100 >/dev/null 2>&1 & D=$!
+            xcrun simctl terminate $ID com.thevinothcj.archivepos; SIMCTL_CHILD_ARCHIVE_TEST=1 xcrun simctl launch $ID com.thevinothcj.archivepos; sleep 28
+            xcrun simctl io $ID screenshot out/$kind-network.png; { echo "== $kind self test"; cat "$(xcrun simctl get_app_container $ID com.thevinothcj.archivepos data)/Documents/selftest.txt"; echo; } >> out/log.txt 2>&1 || true
+            kill $P $D 2>/dev/null || true
+            # the lock: a face is enrolled, the app opens locked, the face matches, the app shows
+            xcrun simctl spawn $ID notifyutil -s com.apple.BiometricKit.enrollmentChanged 1; xcrun simctl spawn $ID notifyutil -p com.apple.BiometricKit.enrollmentChanged
+            xcrun simctl terminate $ID com.thevinothcj.archivepos; SIMCTL_CHILD_ARCHIVE_LOCK=5 xcrun simctl launch $ID com.thevinothcj.archivepos; sleep 10
+            xcrun simctl io $ID screenshot out/$kind-locked.png
+            xcrun simctl spawn $ID notifyutil -p com.apple.BiometricKit_Sim.pearl.match; xcrun simctl spawn $ID notifyutil -p com.apple.BiometricKit_Sim.fingerTouch.match; sleep 8
+            xcrun simctl io $ID screenshot out/$kind-unlocked.png; xcrun simctl shutdown $ID
           done
       - name: Save results
         if: always()

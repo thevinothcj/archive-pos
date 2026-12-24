@@ -7,23 +7,54 @@ const SAY = {
   superadmin_only:'Only the Superadmin can do that.', not_yourself:'You can’t change your own access.', need_ref:'Type the order ID from the Swiggy or Zomato app.', ref_used:'That order ID already has a bill today.', price_changed:'A price or the GST changed. The bill is updated. Check it, then charge again.', signed_out:'Please sign in again.',
   pay_done:'That month is already paid for this person.', adv_over:'That is more than the advance they still owe.', adv_used:'This advance has already been taken back from a salary. Cancel that salary first.', net_low:'The deductions are more than the salary.', pay_changed:'Something changed for this person. Check the amount and save again.',
   menu_owner:'Only the Superadmin can change the menu and prices.', old_bill:'Only the Superadmin can cancel a bill from an earlier day.', cash_short:'The cash received is less than the total.', bad_date:'Check the joining date.',
-  offline:'No connection. Your bill is still here. Try again.', no_database:'The database isn’t connected yet.', bad_data:'That couldn’t be saved.', bad_order:'Something in this bill isn’t right. Check it and try again.' };
+  offline:'No connection. Your bill is still here. Try again.', app_net:'Swiggy and Zomato orders need the internet. The bill is still here.', wait_net:'This bill has not uploaded yet. Cancel it once the internet is back.', pending:'Some bills are still waiting to upload. Connect to the internet before signing out.', no_database:'The database isn’t connected yet.', bad_data:'That couldn’t be saved.', bad_order:'Something in this bill isn’t right. Check it and try again.' };
 const say = e => e.code==='disc_limit' ? `Managers can give up to ${e.max}% off. Ask the owner for more.` : e.code==='not_on_menu' ? `${e.name_} is no longer on the menu. Remove it from the bill.` : SAY[e.code] || 'Something went wrong. Try again.';
-async function call(body){
+async function call(body,ms=20000){
   let r, j;
-  try{ r = await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'same-origin',signal:AbortSignal.timeout(20000)}); j = await r.json(); }
-  catch(e){ throw Object.assign(new Error('offline'),{code:'offline'}); }
+  try{ r = await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'same-origin',signal:AbortSignal.timeout(ms)}); j = await r.json(); }
+  catch(e){ setNet(false); throw Object.assign(new Error('offline'),{code:'offline'}); }
+  setNet(true);
   if(r.ok) return j;
-  if(j.error==='signed_out' && me) gate();
+  if(j.error==='signed_out'){ kv('snap',null).catch(()=>{}); if(me) gate(); }
   throw Object.assign(new Error(j.error),{code:j.error,rates:j.rates,max:j.max,name_:j.name});
+}
+
+/* ---------- without internet ----------
+   Kept on this device: the menu and store details, so the counter opens; this device's own letters for bill numbers; and bills not uploaded yet.
+   Each bill has one id from the start, so uploading it twice still makes one bill. */
+let dbp; const idb = () => dbp ||= new Promise((ok,no)=>{ const r=indexedDB.open('archive-offline',1); r.onupgradeneeded=()=>{ r.result.createObjectStore('kv'); r.result.createObjectStore('pending',{keyPath:'id'}); }; r.onsuccess=()=>ok(r.result); r.onerror=()=>{ dbp=null; no(r.error); }; });
+const tx = async (store,mode,fn) => { const d=await idb(); return new Promise((ok,no)=>{ const t=d.transaction(store,mode); let out; const q=fn(...[].concat(store).map(s=>t.objectStore(s)),v=>out=v); if(q) q.onsuccess=()=>out=q.result; t.oncomplete=()=>ok(out); t.onerror=t.onabort=()=>no(t.error); }); };
+const kv = (k,v) => v===undefined ? tx('kv','readonly',s=>s.get(k)) : tx('kv','readwrite',s=>{ v===null?s.delete(k):s.put(v,k); });
+let net=true, code=null, flushing=false; const pending=new Map(), netSubs=new Set();
+const netTell = () => netSubs.forEach(f=>f()), setNet = v => { if(net!==v){ net=v; netTell(); } };
+const netState = () => ({ on:net, waiting:pending.size, stuck:[...pending.values()].filter(p=>p.err).length, ready:!!code });
+async function saveSnap(){ const keep={}; for(const p in docs) if(p.startsWith('products/')||p==='config/store') keep[p]=docs[p]; await kv('snap',{me,people,docs:keep,at:Date.now()}); }
+async function getCode(){ if(code) return; code=await kv('code')||null; if(!code){ const c=(await call({do:'device'})).code; await kv('code',c); code=c; navigator.storage?.persist?.().catch(()=>{}); } netTell(); }
+async function chargeOffline(id,order){
+  const c=docs['config/store']||{}, at=new Date(), day=dayOf(at.toISOString()), d6=day.slice(2).replace(/-/g,''), pct=(v,d)=>Number(v??d)||0;
+  const cfg={gstRate:pct(c.gstRate,5),gstInclusive:!!c.gstInclusive,debitPct:pct(c.debitPct,.4),creditPct:pct(c.creditPct,3),cardBy:c.cardBy==='shop'?'shop':'customer'}, prefix=String(c.prefix||'ARC').replace(/[^A-Za-z0-9]/g,'').slice(0,20);
+  /* the number and the bill are written together, so a number is never given out twice, even with two windows open */
+  const rec=await tx(['kv','pending'],'readwrite',(k,p,done)=>{ const g=k.get('seq:'+d6); g.onsuccess=()=>{ const n=(g.result||0)+1, no=code+String(n).padStart(4-code.length,'0'), bill=`${prefix}-${d6}-${no}`; k.put(n,'seq:'+d6);
+    const doc={...order,bill,no,at:at.toISOString(),day,by:me.id,made:false,status:'paid',offline:true,pending:true}, r={id,order,off:{bill,at:at.toISOString(),by:me.id,made:false,...cfg},doc}; p.add(r); done(r); }; });
+  pending.set(id,rec); docs['orders/'+id]=rec.doc; netTell(); tell(['orders/'+id]); return rec.doc;
+}
+async function flush(force){
+  if(flushing || !pending.size || !me || gateEl) return; flushing=true;
+  try{ for(const p of [...pending.values()].sort((a,b)=>a.off.at<b.off.at?-1:1)){
+    if(p.err && !force && Date.now()-p.tried<60000) continue;
+    try{ const {doc}=await call({do:'charge',id:p.id,order:p.order,offline:p.off},15000), late=pending.get(p.id)?.off.made && !doc.made;
+      await tx('pending','readwrite',s=>{ s.delete(p.id); }); pending.delete(p.id); docs['orders/'+p.id]=doc; if(late) call({do:'put',path:'orders/'+p.id,data:{...doc,made:true}}).then(quiet,()=>{}); netTell(); tell(['orders/'+p.id]); }
+    catch(e){ if(e.code==='offline'||e.code==='signed_out') break; p.err=e.code||'server'; p.tried=Date.now(); await tx('pending','readwrite',s=>{ s.put(p); }); netTell(); }
+  } } finally{ flushing=false; }
 }
 let older=null, fetching=null, docs={}, rev=0, me=null, people={}, busy=null, again=false, open_; const subs=new Set(), signedIn=new Promise(r=>open_=r);
 const tell = paths => subs.forEach(s=>{ if(!paths || paths.some(s.hit)) s.run(); });
 function sync(){
   if(busy){ again=true; return busy; }
   return busy=(async()=>{ try{ let more; do{ again=false;
-      const j=await call({do:'sync',since:rev}); if(me && (j.me.id!==me.id || j.me.role!==me.role)){ location.reload(); return; }
-      me=j.me; people=j.people; rev=j.rev; if('older' in j) older=j.older; more=j.more; const hit=[]; for(const [p,d] of j.docs){ docs[p]=d; hit.push(p); } for(const p of j.gone){ if(p in docs){ delete docs[p]; hit.push(p); } } if(hit.length){ awake=Date.now(); tell(hit); }
+      const rev0=rev, j=await call({do:'sync',since:rev}); if(me && (j.me.id!==me.id || j.me.role!==me.role)){ location.reload(); return; }
+      me=j.me; people=j.people; rev=j.rev; if('older' in j) older=j.older; more=j.more; const hit=[]; if(!rev0){ /* a full copy: drop what is no longer there */ const now=new Set(j.docs.map(x=>x[0])); for(const p in docs) if(!now.has(p) && !docs[p].pending){ delete docs[p]; hit.push(p); } } for(const [p,d] of j.docs){ docs[p]=d; hit.push(p); } for(const p of j.gone){ if(p in docs){ delete docs[p]; hit.push(p); } } if(hit.length){ awake=Date.now(); tell(hit); }
+      if(!rev0 || hit.some(p=>p.startsWith('products/')||p==='config/store')) saveSnap().catch(()=>{});
     } while(more||again); } finally{ busy=null; } })();
 }
 /* a device starts with the newest 1,000 bills. Looking further back fetches the rest, a page at a time. True while bills for that day are still on the way */
@@ -34,7 +65,7 @@ function missing(from){
     catch(e){ await new Promise(r=>setTimeout(r,5000)); setTimeout(()=>tell(['orders/'])); } finally{ fetching=null; } })();
   return true;
 }
-const quiet = () => sync().catch(()=>{});
+const quiet = () => sync().then(()=>{ getCode().catch(()=>{}); return flush(); }).catch(()=>{});
 const local = (p,d) => { if(d) docs[p]=d; else delete docs[p]; tell([p]); quiet(); };
 
 const snap = p => ({ id:p.slice(p.lastIndexOf('/')+1), exists:p in docs, data:()=>docs[p]&&structuredClone(docs[p]), metadata:{fromCache:false} });
@@ -45,7 +76,9 @@ const col = (c,ord,lim) => {
 };
 const db = { collection:c=>col(c), doc:p=>({
   get:async()=>snap(p), onSnapshot:cb=>watch(x=>x===p,()=>snap(p),cb),
-  async set(v){ local(p,(await call({do:'put',path:p,data:v})).doc); },
+  async set(v){ const w=p.startsWith('orders/')&&pending.get(p.slice(7));
+    if(w){ if(v.status==='cancelled') throw Object.assign(new Error('wait_net'),{code:'wait_net'}); w.off.made=w.doc.made=!!v.made; await tx('pending','readwrite',s=>{ if(pending.has(w.id)) s.put(w); }); docs[p]=w.doc; tell([p]); return; }
+    local(p,(await call({do:'put',path:p,data:v})).doc); },
   async delete(){ await call({do:'del',path:p}); local(p,null); } }) };
 const user = { me:async()=>{ await signedIn; return {...me,avatarUrl:'icon-192.png'}; }, canEdit:async()=>true, can:async()=>true, profiles:async ids=>Object.fromEntries(ids.map(i=>[i,{name:people[i]||'Staff'}])) };
 const downloads = { async save({filename,data}){
@@ -55,10 +88,16 @@ const downloads = { async save({filename,data}){
 } };
 window.claude = { use: async n => { if(n==='db'){ await signedIn; return db; } return {user,downloads}[n]||null; } };
 window.ARCHIVE = { say, me:()=>me, missing,
-  async charge(id,order){ const {doc}=await call({do:'charge',id,order}); local('orders/'+id,doc); return doc; },
+  net:netState, onNet:f=>{ netSubs.add(f); }, upload:()=>flush(true),
+  async charge(id,order){
+    try{ if(pending.has(id)) return pending.get(id).doc; const {doc}=await call({do:'charge',id,order},net?9000:4000); local('orders/'+id,doc); return doc; }
+    catch(e){ if(!['offline','server','no_database'].includes(e.code)) throw e;
+      if(['Swiggy','Zomato'].includes(order.type)) throw Object.assign(e,{code:'app_net'}); if(!code) throw e;
+      try{ return await chargeOffline(id,order); }catch(x){ throw Object.assign(new Error('offline'),{code:'offline'}); } }
+  },
   staff: async b => (await call({do:'staff',...b})).staff,
   password: (current,password) => call({do:'password',current,password}),
-  async signOut(){ try{ await call({do:'logout'}); }catch(e){ if(e.code==='offline') throw e; } location.reload(); },
+  async signOut(){ if([...pending.values()].some(p=>!p.err)) throw Object.assign(new Error('pending'),{code:'pending'}); try{ await call({do:'logout'}); }catch(e){ if(e.code==='offline') throw e; } await kv('snap',null).catch(()=>{}); location.reload(); },
   async backup(){ const all={}; let after=''; do{ const j=await call({do:'backup',after}); for(const [p,d] of j.docs) all[p]=d; after=j.next; } while(after); return JSON.stringify({app:'archive-pos',saved:new Date().toISOString(),docs:all}); } };
 
 /* ---------- the sign-in page ---------- */
@@ -75,7 +114,7 @@ function gate(first){
   gateEl=document.createElement('div'); gateEl.id='gate'; gateEl.setAttribute('role','dialog'); gateEl.setAttribute('aria-label',first?'Set up archive.':'Sign in');
   gateEl.innerHTML=`<form>${logo}${first?`<p>Create the Superadmin account. This can only be done once.</p>${field('g-code','Setup code','name="code" autocomplete="off" autocapitalize="characters"')}${field('g-name','Your name','name="name" autocomplete="name" maxlength="60"')}${field('g-pass','Choose a password (10 or more characters)','name="password" type="password" minlength="10" autocomplete="new-password"')}`
     :`${field('g-email','Email','name="email" type="email" autocomplete="username" autocapitalize="none" inputmode="email"')}${field('g-pass','Password','name="password" type="password" autocomplete="current-password"')}`}
-    <p class="err" role="alert"></p><button class="btn primary" type="submit">${first?'Create account':'Sign in'}</button>${first?'':'<p>Forgot it? Ask the owner to set a new one.</p>'}<p><a href="privacy.html" style="color:inherit">Privacy policy</a></p></form>`;
+    <p class="err" role="alert"></p><button class="btn primary" type="submit">${first?'Create account':'Sign in'}</button>${first?'':`${pending.size?`<p><b>${pending.size} bill${pending.size===1?'':'s'}</b> on this device will upload after you sign in.</p>`:''}<p>Forgot it? Ask the owner to set a new one.</p>`}<p><a href="privacy.html" style="color:inherit">Privacy policy</a></p></form>`;
   document.body.append(gateEl);
   gateEl.addEventListener('click',e=>{ if(!e.target.closest('[data-show]')) return; const i=e.target.previousElementSibling, on=i.type==='password'; i.type=on?'text':'password'; e.target.textContent=on?'Hide':'Show'; });
   gateEl.querySelector('form').addEventListener('submit',async e=>{ e.preventDefault(); e.stopPropagation();
@@ -83,13 +122,18 @@ function gate(first){
     try{ await call({do:first?'setup':'login',...Object.fromEntries(new FormData(f))}); if(me){ location.reload(); return; } await enter(); }
     catch(x){ er.textContent=x.code==='offline'?'No connection. Try again.':say(x); b.disabled=false; } });
 }
-async function enter(){ await sync(); gateEl?.remove(); gateEl=null; open_(); setInterval(()=>{ if(!document.hidden && !gateEl && Date.now()-awake<3600e3) quiet(); },4000); }
+let ticking;
+function begun(){ gateEl?.remove(); gateEl=null; open_(); if(!ticking) ticking=setInterval(()=>{ if(!gateEl && (pending.size || (!document.hidden && Date.now()-awake<3600e3))) quiet(); },4000); addEventListener('online',()=>{ if(!gateEl) quiet(); }); }
+async function enter(){ await sync(); begun(); getCode().catch(()=>{}); flush(true); }
+/* opened without internet: whoever was signed in on this device carries on with the saved menu */
+async function enterOffline(){ const s=await kv('snap').catch(()=>null); code=await kv('code').catch(()=>null)||null; if(!s || !code || Date.now()-s.at>30*864e5) return false; me=s.me; people=s.people; docs={...s.docs,...docs}; rev=0; begun(); return true; }
 /* a screen nobody has touched, and that has had no new orders, for an hour stops asking, so the database can sleep */
 let awake=Date.now(); addEventListener('pointerdown',()=>{ const slept=Date.now()-awake>3600e3; awake=Date.now(); if(slept && me && !gateEl) quiet(); },true);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden && me && !gateEl) quiet(); });
 addEventListener('DOMContentLoaded',async function begin(){
-  try{ const w=await call({do:'who'}); if(w.me) await enter(); else gate(w.setup); }
-  catch(e){ gate(false); const er=gateEl.querySelector('.err'); er.textContent=e.code==='offline'?'No connection. Trying again…':say(e);
+  try{ for(const p of await tx('pending','readonly',s=>s.getAll())){ pending.set(p.id,p); docs['orders/'+p.id]=p.doc; } }catch(e){}
+  try{ const w=await call({do:'who'},6000); if(w.me) await enter(); else { kv('snap',null).catch(()=>{}); gate(w.setup); } }
+  catch(e){ if(e.code==='offline' && await enterOffline()) return; me=null; gate(false); const er=gateEl.querySelector('.err'); er.textContent=e.code==='offline'?'No connection. Trying again…':say(e);
     if(e.code==='offline'){ const go=async()=>{ if(!gateEl || me) return; try{ const w=await call({do:'who'}); if(!gateEl) return; if(w.me) await enter(); else if(w.setup){ gateEl.remove(); gateEl=null; gate(true); } else if(/^No connection/.test(er.textContent)) er.textContent=''; }catch(x){ setTimeout(go,4000); } }; setTimeout(go,4000); } }
 });
 if('serviceWorker' in navigator && location.protocol==='https:') addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));

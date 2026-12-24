@@ -4,6 +4,9 @@
 <dict>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>WKAppBoundDomains</key><array><string>archive-pos.vercel.app</string></array>
+	<key>NSFaceIDUsageDescription</key><string>Unlocks the counter, so only your staff can use it.</string>
+	<key>NSLocalNetworkUsageDescription</key><string>Finds your receipt printer and sends bills to it.</string>
+	<key>NSBonjourServices</key><array><string>_pdl-datastream._tcp</string></array>
 	<key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
 	<key>UILaunchScreen</key><dict><key>UIColorName</key><string>LaunchBlack</string><key>UIImageName</key><string>LaunchLogo</string></dict>
 </dict>

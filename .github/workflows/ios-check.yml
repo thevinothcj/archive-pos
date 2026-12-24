@@ -29,7 +29,7 @@ jobs:
             # a pretend printer on this Mac: notes what arrives and answers one byte
             python3 -c "
           import socket
-          s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(('127.0.0.1',9100)); s.listen(5); s.settimeout(45)
+          s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(('0.0.0.0',9100)); s.listen(5); s.settimeout(45)
           try:
               while True:
                   c,_=s.accept(); c.settimeout(3)

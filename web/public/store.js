@@ -54,25 +54,22 @@ window.ARCHIVE = { say, me:()=>me,
   async backup(){ const all={}; let after=''; do{ const j=await call({do:'backup',after}); for(const [p,d] of j.docs) all[p]=d; after=j.next; } while(after); return JSON.stringify({app:'archive-pos',saved:new Date().toISOString(),docs:all}); } };
 
 /* ---------- the sign-in page ---------- */
-const CSS=`#gate{position:fixed;inset:0;z-index:45;background:#fff;color:#000;overflow-y:auto;display:grid;place-items:center;padding:32px 24px calc(32px + env(safe-area-inset-bottom,0px))}
-#gate form{width:100%;max-width:360px;display:grid;gap:16px}#gate svg.lg{height:62px;width:auto;display:block;margin:0 auto 14px}
-#gate p{margin:0;color:#575757;text-align:center;font-size:15px;line-height:1.45}#gate .inp{min-height:54px;font-size:17px;border-radius:14px}
-#gate .btn{min-height:58px;font-size:18px;border-radius:16px}#gate .err{color:#000;font-weight:600;min-height:22px}#gate .pw{position:relative}#gate .pw .inp{padding-right:76px;width:100%}#gate .pw button{position:absolute;right:4px;top:5px;min-height:44px;padding:0 14px;background:none;border:0;font:600 14px 'Instrument Sans',sans-serif;color:#000;text-decoration:underline;text-underline-offset:3px;cursor:pointer}`;
-const field = (id,label,attrs) => `<div class="field"><label for="${id}">${label}</label>${attrs.includes('type="password"')?`<div class="pw"><input class="inp" id="${id}" ${attrs} required><button type="button" data-show>Show</button></div>`:`<input class="inp" id="${id}" ${attrs} required>`}</div>`;
 let gateEl;
 function gate(first){
   if(gateEl) return;
-  if(!document.getElementById('gate-css')){ const st=document.createElement('style'); st.id='gate-css'; st.textContent=CSS; document.head.append(st); }
-  const logo=(document.querySelector('.rail .logo svg')||document.querySelector('#rail svg'))?.outerHTML.replace('<svg','<svg class="lg"')||'<h1>archive.</h1>';
+  const I=window.ICONS, f=(id,label,ic,attrs,x='')=>`<div class="field"><div class="lb"><label for="${id}">${label}</label>${x}</div><div class="fi">${ic}<input class="inp" id="${id}" ${attrs} required>${attrs.includes('type="password"')?`<button type="button" data-show aria-label="Show password">${I.eyeoff}</button>`:''}</div></div>`;
   gateEl=document.createElement('div'); gateEl.id='gate'; gateEl.setAttribute('role','dialog'); gateEl.setAttribute('aria-label',first?'Set up archive.':'Sign in');
-  gateEl.innerHTML=`<form>${logo}${first?`<p>Create the Superadmin account. This can only be done once.</p>${field('g-code','Setup code','name="code" autocomplete="off" autocapitalize="characters"')}${field('g-name','Your name','name="name" autocomplete="name" maxlength="60"')}${field('g-pass','Choose a password (10 or more characters)','name="password" type="password" minlength="10" autocomplete="new-password"')}`
-    :`${field('g-email','Email','name="email" type="email" autocomplete="username" autocapitalize="none" inputmode="email"')}${field('g-pass','Password','name="password" type="password" autocomplete="current-password"')}`}
-    <p class="err" role="alert"></p><button class="btn primary" type="submit">${first?'Create account':'Sign in'}</button>${first?'':'<p>Forgot it? Ask the owner to set a new one.</p>'}</form>`;
+  gateEl.innerHTML=`<div class="pic"><div class="lg"><span class="fl">${I.flower}</span>${I.logo}</div><p>${I.pin}Archive Coffee &nbsp;·&nbsp; Alwarpet, Chennai</p></div><div class="side"><form><span class="art" aria-hidden="true" style="--a:url(img/art-cup.webp)"></span>
+    ${first?`<h1>Welcome</h1><p>Create the owner account. This can only be done once.</p>${f('g-code','Setup code',I.lock,'name="code" autocomplete="off" autocapitalize="characters"')}${f('g-name','Your name',I.user,'name="name" autocomplete="name" maxlength="60"')}${f('g-pass','Choose a password (10 or more characters)',I.lock,'name="password" type="password" minlength="10" autocomplete="new-password"')}`
+    :`<h1>Welcome back</h1><p>Sign in to Archive Coffee.</p>${f('g-email','Email address',I.mail,'name="email" type="email" autocomplete="username" autocapitalize="none" inputmode="email" placeholder="Enter your email"')}${f('g-pass','Password',I.lock,'name="password" type="password" autocomplete="current-password" placeholder="Enter your password"','<button type="button" data-help>Forgot password?</button>')}<label class="rm"><input type="checkbox" name="remember" value="1" checked>Remember me on this device</label>`}
+    <div class="err" role="alert"></div><button class="go" type="submit">${first?'Create account':'Sign in'} ${I.right}</button></form><div class="ft"><span>${I.flower}Analog Solutions</span><button type="button" data-help>${I.help}Need help?</button></div></div>`;
   document.body.append(gateEl);
-  gateEl.addEventListener('click',e=>{ if(!e.target.closest('[data-show]')) return; const i=e.target.previousElementSibling, on=i.type==='password'; i.type=on?'text':'password'; e.target.textContent=on?'Hide':'Show'; });
+  const er=gateEl.querySelector('.err');
+  gateEl.addEventListener('click',e=>{ const s=e.target.closest('[data-show]'); if(e.target.closest('[data-help]')) er.textContent='Ask the owner to set a new password for you in Settings, Staff & roles.';
+    if(!s) return; const i=s.previousElementSibling, on=i.type==='password'; i.type=on?'text':'password'; s.innerHTML=on?I.eye:I.eyeoff; s.setAttribute('aria-label',on?'Hide password':'Show password'); });
   gateEl.querySelector('form').addEventListener('submit',async e=>{ e.preventDefault(); e.stopPropagation();
-    const f=e.target,b=f.querySelector('[type=submit]'),er=f.querySelector('.err'); b.disabled=true; er.textContent='';
-    try{ await call({do:first?'setup':'login',...Object.fromEntries(new FormData(f))}); if(me){ location.reload(); return; } await enter(); }
+    const f=e.target,b=f.querySelector('[type=submit]'),d=Object.fromEntries(new FormData(f)); b.disabled=true; er.textContent='';
+    try{ await call({do:first?'setup':'login',...d,remember:first||!!d.remember}); if(me){ location.reload(); return; } await enter(); }
     catch(x){ er.textContent=x.code==='offline'?'No connection. Try again.':say(x); b.disabled=false; } });
 }
 async function enter(){ await sync(); gateEl?.remove(); gateEl=null; open_(); setInterval(()=>{ if(!document.hidden && !gateEl && Date.now()-awake<3600e3) quiet(); },4000); }

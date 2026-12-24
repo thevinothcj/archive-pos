@@ -46,13 +46,13 @@ async function attempt(pool, keys) {
     if (r.n > limit) throw new Stop(429, 'locked');
   }
 }
-const cookie = (ctx, v, age) => `${ctx.secure ? '__Host-' : ''}archive=${v}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${ctx.secure ? '; Secure' : ''}`;
+const cookie = (ctx, v, age) => `${ctx.secure ? '__Host-' : ''}archive=${v}; Path=/; HttpOnly; SameSite=Strict${age === null ? '' : `; Max-Age=${age}`}${ctx.secure ? '; Secure' : ''}`;
 const token = ctx => (ctx.cookie.match(/(?:^|;\s*)(?:__Host-)?archive=([\w-]+)/) || [])[1];
-async function start(q, ctx, staffId) {
+async function start(q, ctx, staffId, remember = true) {
   const t = crypto.randomBytes(32).toString('base64url');
   await q('delete from sessions where expires_at<now()');
   await q(`insert into sessions values($1,$2,now()+interval '${DAYS} days')`, [sha(t), staffId]);
-  return cookie(ctx, t, DAYS * 86400);
+  return cookie(ctx, t, remember ? DAYS * 86400 : null);
 }
 const pub = s => ({ id: s.id, name: s.name, email: s.email, role: s.role, title: s.title, joined: s.joined });
 const cleanJoined = v => { v = String(v || '').trim(); if (v && (!/^\d{4}-\d\d-\d\d$/.test(v) || Number.isNaN(Date.parse(v)) || v > new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10))) throw new Stop(400, 'bad_date'); return v; };
@@ -95,7 +95,7 @@ async function charge(pool, me, b) {
     if (app && (await q("select 1 from docs where path like 'orders/%' and data->>'day'=$1 and data->>'type'=$2 and data->>'ref'=$3 and data->>'status'<>'cancelled'", [day, o.type, ref])).length) throw new Stop(409, 'ref_used');
     const [n] = await q('insert into counters values($1,1) on conflict(k) do update set v=counters.v+1 returning v', ['bill:' + day]);
     const no = Number(n.v), cash = !app && o.tender === 'Cash' && Number(o.cashReceived) > 0 ? r2(Number(o.cashReceived)) : null, txt = (v, l) => String(v || '').trim().slice(0, l);
-    const order = { bill: `${String(cfg.prefix || 'ARC').replace(/[^A-Za-z0-9]/g, '')}-${day.slice(2).replace(/-/g, '')}-${String(no).padStart(4, '0')}`, no, at: now.toISOString(), day, type: txt(o.type, 30), tender: app ? o.type : txt(o.tender, 30), ...(app && { ref }),
+    const order = { bill: `${String(cfg.prefix || 'ARC').replace(/[^A-Za-z0-9]/g, '')}-${day.slice(2).replace(/-/g, '')}-${String(no).padStart(4, '0')}`, no, at: now.toISOString(), day, type: txt(o.type, 30), ...(txt(o.note, 200) && { note: txt(o.note, 200) }), tender: app ? o.type : txt(o.tender, 30), ...(app && { ref }),
       customer: { name: txt(o.customer?.name, 60), phone: txt(o.customer?.phone, 20) }, items: lines, subtotal: sub, discount: disc, tax, gstRate: pct, gstInclusive: !app && !!cfg.gstInclusive, roundOff: r2(total - gross - extra), total, ...(card && { cardPct, cardFee: fee, cardOnBill: onBill }),
       cashReceived: cash, change: cash > total ? r2(cash - total) : 0, deposit: 0, made: false, by: me.id, status: 'paid' };
     await putDoc(q, path, order); return order;
@@ -221,7 +221,7 @@ async function route(pool, b, ctx) {
     const [s] = await q('select * from staff where email=$1', [email]), ok = await matches(String(b.password || '').slice(0, 200), s?.pass || DUMMY);
     if (!s || !ok || !s.active) throw new Stop(401, 'wrong_login');
     await q('delete from tries where key=$1', ['mail:' + email]);
-    return { cookie: await start(q, ctx, s.id), body: { ok: true } };
+    return { cookie: await start(q, ctx, s.id, b.remember !== false), body: { ok: true } };
   }
   const t = token(ctx), [me] = t ? await q('select s.*, x.token from sessions x join staff s on s.id=x.staff_id where x.token=$1 and x.expires_at>now() and s.active', [sha(t)]) : [];
   if (b.do === 'who') return { body: me ? { me: pub(me) } : { me: null, setup: !(await q('select 1 from staff limit 1')).length } };

@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": { "test-archive-2": false } },
   "framework": null,
   "buildCommand": "",
   "outputDirectory": "public",

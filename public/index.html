@@ -256,7 +256,9 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .strip .chips{padding:0;min-width:0}
 .strip .from{flex:none}.strip .from button{flex:none;min-height:44px;padding:0 13px;font-size:14px}
 @media (min-width:900px){.strip .from{margin-right:10px}.strip .from button{padding:0 22px;font-size:15px}}
-@media (max-width:599px){.strip .rf,.strip .idle{display:none}}
+.strip .apps{display:none}.apps a{text-decoration:none;color:#000;white-space:nowrap;min-height:44px;display:inline-flex;align-items:center}
+@media (min-width:900px){.strip .apps{display:flex;gap:8px;flex:none;margin-left:auto}}
+@media (max-width:599px){.strip .rf{display:none}}
 .bell{position:absolute;right:16px;top:9px;width:52px;height:52px;border-radius:50%;background:#000;color:#fff;display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.18);z-index:2}
 .bell svg{width:22px;height:22px}
 .bell b{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:#fff;color:#000;border:2px solid #000;font:600 12px/18px var(--f-mono)}
@@ -498,6 +500,9 @@ const DEFAULT_CFG = {
   gstRate:5, gstInclusive:false, prefix:'ARC', footer:'Thank you. See you tomorrow.',
   orderTypes:['Dine-in','Takeaway','Delivery'], tenders:['UPI','Card','Cash'], onlineUp:0
 };
+/* the platforms' own order screens. Each name keeps one tab, so a second tap goes back to it */
+const APP_URL={Swiggy:'https://partner.swiggy.com/',Zomato:'https://www.zomato.com/partners/onlineordering/orders/'};
+const appLink=(a,cls='btn sm')=>`<a class="${cls}" href="${APP_URL[a]}" target="archive-${a.toLowerCase()}">${a} orders ↗</a>`;
 const APPS=['Swiggy','Zomato'], onApp=()=>APPS.includes(S.otype);
 /* prices for the bill in hand: a delivery app can be set to charge more than the counter */
 const cartNow=()=>onApp()?S.cart.map(i=>({...i,rate:Math.round(i.rate*(1+(Number(S.cfg.onlineUp)||0)/100))})):S.cart;
@@ -608,7 +613,7 @@ const waiting = () => S.orders.filter(o=>o.day===today() && o.status!=='cancelle
 const ticket = o => `<div class="ticket"><div class="top">${esc(o.customer?.name||'#'+pad(o.no,4))}<span>${tfmt(o.at)}</span></div><ul>${o.items.map(i=>`<li>${i.qty} × ${esc(i.name)}${i.note?`<em>${esc(i.note)}</em>`:''}</li>`).join('')}</ul><button data-act="made" data-id="${esc(o.id)}" ${S.write?'':'disabled'}>Ready</button></div>`;
 function strip(){
   const n = waiting().length;
-  return `<div class="strip"><button class="rf" data-act="refresh" aria-label="Refresh parked orders">${I.refresh}</button><div class="seg from" role="group" aria-label="Where the order came from">${['Counter',...APPS].map(a=>`<button data-act="from" data-v="${a}" aria-pressed="${a==='Counter'?!onApp():S.otype===a}">${a}</button>`).join('')}</div>${S.parked.length?`<div class="chips">${S.parked.map(p=>`<button class="chip" data-act="resume" data-id="${esc(p.id)}">${esc(p.label)} · ${inr(p.total)}</button>`).join('')}</div>`:'<span class="idle">No parked orders right now</span>'}
+  return `<div class="strip"><button class="rf" data-act="refresh" aria-label="Refresh parked orders">${I.refresh}</button><div class="seg from" role="group" aria-label="Where the order came from">${['Counter',...APPS].map(a=>`<button data-act="from" data-v="${a}" aria-pressed="${a==='Counter'?!onApp():S.otype===a}">${a}</button>`).join('')}</div>${S.parked.length?`<div class="chips">${S.parked.map(p=>`<button class="chip" data-act="resume" data-id="${esc(p.id)}">${esc(p.label)} · ${inr(p.total)}</button>`).join('')}</div>`:''}<div class="apps">${APPS.map(a=>appLink(a)).join('')}</div>
     <button class="bell" data-act="queue" aria-label="${n} order${n===1?'':'s'} to make">${I.bell}${n?`<b>${n}</b>`:''}</button></div>`;
 }
 
@@ -651,7 +656,7 @@ function vCheckout(){
     <div class="m-body">
       <div class="seg">${S.cfg.orderTypes.map(o=>`<button data-act="otype" data-v="${esc(o)}" aria-pressed="${S.otype===o}">${esc(o)}</button>`).join('')}</div>
       <div class="seg" role="group" aria-label="Delivery apps">${APPS.map(o=>`<button data-act="otype" data-v="${o}" aria-pressed="${S.otype===o}">${o}</button>`).join('')}</div>
-      ${app?`<div class="field"><label for="c-ref">${S.otype} order ID</label><input class="inp" id="c-ref" value="${esc(S.ref)}" data-in="ref" placeholder="From the ${S.otype} app" autocomplete="off" autocapitalize="characters"></div>`:''}
+      ${app?`<div class="field"><label for="c-ref">${S.otype} order ID</label><input class="inp" id="c-ref" value="${esc(S.ref)}" data-in="ref" placeholder="From the ${S.otype} app" autocomplete="off" autocapitalize="characters"><div class="apps" style="margin-top:8px">${appLink(S.otype)}</div></div>`:''}
       <div class="row2"><input class="inp" id="c-name" placeholder="Name on the cup" aria-label="Name on the cup" value="${esc(S.cust.name)}" data-in="cname" autocomplete="off"><input class="inp" id="c-phone" placeholder="Phone" aria-label="Phone" inputmode="tel" value="${esc(S.cust.phone)}" data-in="cphone" autocomplete="off"></div>
       <div class="tot"><span>Subtotal</span><span class="num">${inr(t.sub,2)}</span></div>
       <div class="tot" style="align-items:center"><label for="c-disc">Discount (₹)</label><input class="inp num" id="c-disc" style="width:110px;text-align:right" inputmode="decimal" value="${esc(S.disc)}" data-in="disc" placeholder="0"></div>
@@ -844,6 +849,7 @@ function vSettings(){
   <div class="settings-list" style="margin-bottom:22px">
     ${S.owner?`<button class="set-item" data-act="setpane" data-v="staff"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500c2.200.8 3.500 2.800 3.500 5.500"/></svg></span><span style="flex:1"><b>Staff</b><span>Who can sign in, and their passwords</span></span>›</button>`:''}
     <button class="set-item" data-act="setpane" data-v="products"><span class="ic">${I.tag}</span><span style="flex:1"><b>Manage menu</b><span>${S.products.length} product${S.products.length===1?'':'s'} · names, categories, prices</span></span>›</button>
+    <div class="set-item" style="cursor:default;flex-wrap:wrap"><span class="ic">${I.store}</span><span style="flex:1;min-width:170px"><b>Swiggy and Zomato</b><span>Open their order screens. Sign in once on this device.</span></span><span class="apps" style="display:flex;gap:8px;flex-wrap:wrap">${APPS.map(a=>appLink(a)).join('')}</span></div>
     <button class="set-item" data-act="setpane" data-v="printer"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z"/></svg></span><span style="flex:1"><b>Printer</b><span>Paper size, automatic printing, test bill</span></span>›</button>
     <button class="set-item" data-act="nav" data-v="inventory"><span class="ic">${I.stock}</span><span style="flex:1"><b>Materials</b><span>Stock you track and reorder</span></span>›</button>
     <button class="set-item" data-act="nav" data-v="purchase"><span class="ic">${I.truck}</span><span style="flex:1"><b>Vendors & purchases</b><span>Suppliers you buy from</span></span>›</button>

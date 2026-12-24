@@ -489,7 +489,7 @@ const resetType=()=>{ S.ref=''; if(onApp()) S.otype=S.cfg.orderTypes[0]; };
 /* ================= state ================= */
 const S = {
   db:null, user:null, me:null, admin:false, write:true, live:false,
-  cfg:{...DEFAULT_CFG}, products:[], orders:[], parked:[], materials:[], purchases:[],
+  cfg:{...DEFAULT_CFG}, products:[], orders:[], parked:[], materials:[], purchases:[], pettyCash:[], petty:false,
   view: ls.get('archive.view','pos'), cat:'All', q:'',
   cart:[], cust:{name:'',phone:''}, otype:null, tender:'UPI', disc:'', dep:'', ref:'', seats:[], paid:'',
   oDay: today(), oFilter:'all', oQ:'',
@@ -524,6 +524,7 @@ async function boot(){
     db.collection('orders').orderBy('at','desc').limit(1000).onSnapshot(s => { S.orders = s.docs.map(d => ({id:d.id, ...d.data()})); render(); }, onErr);
     db.collection('parked').onSnapshot(s => { S.parked = s.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b)=>a.at<b.at?-1:1); render(); }, onErr);
     db.collection('materials').onSnapshot(s => { S.materials = s.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b)=>(a.name||'').localeCompare(b.name||'')); render(); }, onErr);
+    db.collection('petty').orderBy('at','desc').onSnapshot(s => { S.pettyCash = s.docs.map(d => ({id:d.id, ...d.data()})); render(); }, onErr);
     db.collection('purchases').orderBy('at','desc').limit(500).onSnapshot(s => { S.purchases = s.docs.map(d => ({id:d.id, ...d.data()})); render(); }, onErr);
   }catch(e){ toast('Could not connect to saved data'); }
 }
@@ -722,8 +723,43 @@ function vAnalytics(){
 }
 function niceMax(v){ const p=Math.pow(10,Math.floor(Math.log10(v))); const m=v/p; return (m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*p; }
 
+/* ---------- Petty cash ---------- */
+const PCATS=['Milk & groceries','Cleaning','Transport','Repairs','Staff food','Stationery','Other'];
+const buyTabs=()=>`<div class="seg" role="group" aria-label="Purchase section" style="max-width:420px;margin-bottom:18px"><button data-act="buytab" data-v="" aria-pressed="${!S.petty}">Purchases</button><button data-act="buytab" data-v="1" aria-pressed="${!!S.petty}">Petty cash</button></div>`;
+function vPetty(){
+  const live = S.pettyCash.filter(p=>p.status!=='cancelled'), sum = l => r2(l.reduce((s,p)=>s+p.amount,0)), out = live.filter(p=>p.type==='out');
+  const left = r2(sum(live.filter(p=>p.type==='in'))-sum(out)), mon = out.filter(p=>p.day>=rangeOf('month').from), tod = out.filter(p=>p.day===today());
+  const cats = {}; mon.forEach(p=>cats[p.category]=(cats[p.category]||0)+p.amount);
+  const can = S.write&&S.live?'':'disabled'; names(S.pettyCash.slice(0,200).map(p=>p.by));
+  return `<div class="page-head"><div><h1 class="h-page">Petty cash</h1><div class="sub">Small cash spends, and what should be left in the box.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="pettynew" data-v="in" ${can}>${I.plus}Add cash</button><button class="btn primary" data-act="pettynew" data-v="out" ${can}>${I.plus}Add expense</button></div></div>
+  ${buyTabs()}
+  <div class="stats">
+    <div class="stat ${left<0?'flag':''}"><div class="eyebrow">Left in the box</div><div class="v">${left<0?'−':''}${inr(Math.abs(left),left%1?2:0)}</div><div class="d">${left<0?'Spent more than was put in':'cash put in, less expenses'}</div></div>
+    <div class="stat"><div class="eyebrow">Spent today</div><div class="v">${inr(sum(tod),sum(tod)%1?2:0)}</div><div class="d">${tod.length} expense${tod.length===1?'':'s'}</div></div>
+    <div class="stat"><div class="eyebrow">Spent this month</div><div class="v">${inr(sum(mon),sum(mon)%1?2:0)}</div><div class="d">${mon.length} expense${mon.length===1?'':'s'}</div></div>
+  </div>
+  ${mon.length?`<div class="panel" style="margin-bottom:16px"><h3>Where it went this month</h3><div class="bars">${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="bar-row"><span>${esc(k)}</span><div class="track"><div class="fill" style="width:${(v/sum(mon)*100).toFixed(1)}%"></div></div><span class="num">${inr(v,v%1?2:0)}</span></div>`).join('')}</div></div>`:''}
+  ${S.pettyCash.length?`<div class="toolbar" style="justify-content:flex-end"><button class="btn" data-act="exportpetty">${I.down}Export</button></div><div class="orders">${S.pettyCash.slice(0,200).map(p=>`<button class="order ${p.status==='cancelled'?'cx':''}" data-act="openpetty" data-id="${esc(p.id)}"><div class="t">${esc(p.type==='in'?'Cash added':p.what)}</div><div class="tot2">${p.type==='in'?'+':'−'}${inr(p.amount,p.amount%1?2:0)}</div><div class="its">${dfmt(p.day+'T00:00')} · by ${esc(S.peopleNames[p.by]||'staff')}${p.paidTo?' · '+esc(p.paidTo):''}${p.type==='in'&&p.what?' · '+esc(p.what):''}</div>${p.category||p.status==='cancelled'?`<div class="tags">${p.category?`<span class="pill">${esc(p.category)}</span>`:''}${p.status==='cancelled'?'<span class="pill bad">Cancelled</span>':''}</div>`:''}</button>`).join('')}</div>`
+  :`<div class="card empty"><b>Nothing here yet</b><span>Tap Add cash to enter what is in the box now, then add each expense as it happens.</span></div>`}`;
+}
+function vPettyModal(m){
+  const p = m.id && S.pettyCash.find(x=>x.id===m.id), x = `<button class="x" data-act="mclose" aria-label="Close">${I.x}</button>`, row=(a,b)=>b?`<div class="tot"><span>${a}</span><span style="text-align:right">${esc(b)}</span></div>`:'';
+  if(p) return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><h3 id="mh">${p.type==='in'?'Cash added':'Expense'}</h3>${x}</div>
+    <div class="m-body"><div class="tot grand"><span>Amount</span><span class="num">${inr(p.amount,2)}</span></div>${row(p.type==='in'?'Note':'Spent on',p.what)}${row('Category',p.category)}${row('Paid to',p.paidTo)}${row('Date',dfmt(p.day+'T00:00'))}${row('Entered by',(S.peopleNames[p.by]||'Staff')+', '+dfmt(p.at)+' '+tfmt(p.at))}${p.status==='cancelled'?row('Cancelled by',(S.peopleNames[p.cancelledBy]||'Staff')+', '+dfmt(p.cancelledAt)):''}
+    ${m.confirmCancel?'<div class="notice">Cancel this entry? It stays on the list, marked cancelled, and is left out of the totals.</div>':''}</div>
+    ${p.status!=='cancelled'&&S.write?`<div class="m-foot">${m.confirmCancel?'<button class="btn" data-act="cancelno">Keep it</button><button class="btn danger" data-act="pettycancel">Cancel entry</button>':'<button class="btn danger" data-act="cancelask">Entered by mistake?</button>'}</div>`:''}</div>`;
+  const out = m.type==='out';
+  return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><h3 id="mh">${out?'Add expense':'Add cash to the box'}</h3>${x}</div>
+    <form data-form="petty" class="m-body"><div class="form-grid"><div class="field"><label for="pc-a">Amount (₹)</label><input class="inp num" id="pc-a" name="amount" inputmode="decimal" autocomplete="off" required data-autofocus></div><div class="field"><label for="pc-d">Date</label><input class="inp" type="date" id="pc-d" name="day" value="${today()}" max="${today()}" required></div></div>
+    ${out?`<div class="field"><label for="pc-w">What was it for?</label><input class="inp" id="pc-w" name="what" maxlength="120" placeholder="e.g. 5 litres of milk" autocomplete="off" required></div>
+    <div class="form-grid"><div class="field"><label for="pc-c">Category</label><select class="inp" id="pc-c" name="category">${PCATS.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div><div class="field"><label for="pc-p">Paid to (optional)</label><input class="inp" id="pc-p" name="paidTo" maxlength="80" autocomplete="off"></div></div>`
+    :`<div class="field"><label for="pc-w">Note (optional)</label><input class="inp" id="pc-w" name="what" maxlength="120" placeholder="e.g. from the bank" autocomplete="off"></div>`}
+    <button class="btn primary" type="submit" style="min-height:54px">Save</button></form></div>`;
+}
+
 /* ---------- Purchase ---------- */
 function vPurchase(){
+  if(S.petty) return vPetty();
   const q = S.purQ.trim().toLowerCase();
   const mStart = rangeOf('month').from;
   const inMonth = S.purchases.filter(p=>p.day>=mStart);
@@ -733,6 +769,7 @@ function vPurchase(){
   const waiting = S.purchases.filter(p=>p.status==='ordered').length;
   const list = S.purchases.filter(p => !q || (p.vendor||'').toLowerCase().includes(q) || (p.ref||'').toLowerCase().includes(q) || p.items.some(i=>i.name.toLowerCase().includes(q)));
   return `<div class="page-head"><div><h1 class="h-page">Purchase</h1><div class="sub">Every purchase: what you ordered, what arrived, and what you still owe.</div></div><button class="btn primary" data-act="purnew" ${S.write&&S.live?'':'disabled'}>${I.plus}New purchase</button></div>
+  ${buyTabs()}
   <div class="stats">
     <div class="stat"><div class="eyebrow">Spend this month</div><div class="v">${inrk(spend)}</div><div class="d">${inMonth.length} purchase${inMonth.length===1?'':'s'}</div></div>
     <div class="stat ${owed?'flag':''}"><div class="eyebrow">Payables outstanding</div><div class="v">${inrk(owed)}</div><div class="d">${owedN} bill${owedN===1?'':'s'}</div></div>
@@ -917,6 +954,7 @@ function renderModal(){
         <div style="display:flex;justify-content:flex-end"><button class="btn primary" type="submit">Save purchase</button></div></form></div>`;
     }
   }
+  if(m.kind==='petty') h = vPettyModal(m);
   if(m.kind==='checkout'){ if(!S.cart.length){ closeModal(); return; } h = vCheckout(); }
   if(m.kind==='temp'){ const p=S.products.find(x=>x.id===m.id); if(!p){ closeModal(); return; }
     h = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><h3 id="mh">${esc(p.name)}</h3><button class="x" data-act="mclose" aria-label="Close">${I.x}</button></div><div class="m-body"><div class="hc"><button data-act="temp" data-v="Hot" data-autofocus><svg viewBox="0 0 24 24"><path d="M7 20c-3-3 2.500-5 0-8.500S9 6 7 3M12.500 20c-3-3 2.500-5 0-8.500s2-5.500 0-8.500M18 20c-3-3 2.500-5 0-8.500S20 6 18 3"/></svg><b>Hot</b><span>${inr(rateFor(p,false))}</span></button><button data-act="temp" data-v="Cold"><svg viewBox="0 0 24 24"><path d="M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M9 3.500l3 3 3-3M9 20.500l3-3 3 3M3.500 11l4-1.300L6.700 5.500M20.500 13l-4 1.300.8 4.200M20.500 11l-4-1.300.8-4.200M3.500 13l4 1.300-.8 4.200"/></svg><b>Cold</b><span>${inr(rateFor(p,true))}</span></button></div></div></div>`; }
@@ -1049,6 +1087,11 @@ document.addEventListener('click', async e => {
     case 'matnew': openModal({kind:'material'}); break;
     case 'matedit': openModal({kind:'material', id}); break;
     case 'matdelyes': if(await del('materials/'+m.id,'Material deleted')) closeModal(); break;
+    case 'buytab': S.petty=!!v; render(); break;
+    case 'pettynew': openModal({kind:'petty', type:v, key:rid()+'-'+Math.random().toString(36).slice(2,8)}); break;
+    case 'openpetty': { const p=S.pettyCash.find(x=>x.id===id); if(p) names([p.by,p.cancelledBy]); openModal({kind:'petty', id}); break; }
+    case 'pettycancel': if(await save('petty/'+m.id,{status:'cancelled'},'Entry cancelled')) closeModal(); break;
+    case 'exportpetty': download(`petty-cash-${today()}.csv`, csv([['Date','Type','Spent on','Category','Paid to','Cash in','Cash out','Entered by','Status'],...S.pettyCash.map(p=>[p.day,p.type==='in'?'Cash added':'Expense',p.what,p.category,p.paidTo,p.type==='in'?p.amount:'',p.type==='out'?p.amount:'',S.peopleNames[p.by]||'Staff',p.status==='cancelled'?'Cancelled':''])]), 'text/csv'); break;
     case 'purnew': openModal({kind:'purchase', lines:[{name:'',qty:'',rate:''}]}); break;
     case 'openpur': openModal({kind:'purchase', id}); break;
     case 'ladd': m.lines.push({name:'',qty:'',rate:''}); renderModal(); break;
@@ -1119,6 +1162,10 @@ document.addEventListener('submit', async e => {
     const body = {name:fd.name.trim(),category:fd.category.trim()||'General',unit:fd.unit.trim(),onHand:Number(fd.onHand)||0,reorder:Number(fd.reorder)||0,cost:Number(fd.cost)||0};
     if(prev && prev.onHand!==body.onHand) body.lastCount = new Date().toISOString();
     if(await save('materials/'+id, body, S.modal.id?'Material updated':'Material added')) closeModal();
+  }
+  if(kind==='petty'){
+    const amount=Number(String(fd.amount).replace(/[₹,\s]/g,'')), b=f.querySelector('[type=submit]'); if(!(amount>0)){ toast('Enter an amount above zero'); return; }
+    b.disabled=true; if(await save('petty/'+S.modal.key,{type:S.modal.type,amount,day:fd.day,what:fd.what,category:fd.category,paidTo:fd.paidTo},S.modal.type==='in'?'Cash added':'Expense saved')) closeModal(); else b.disabled=false;
   }
   if(kind==='purchase'){
     const lines = S.modal.lines.filter(l=>l.name.trim() && Number(l.qty)>0).map(l=>{ const mat=S.materials.find(x=>(x.name||'').toLowerCase()===l.name.trim().toLowerCase()); return {name:l.name.trim(),qty:Number(l.qty),rate:Number(l.rate)||0,unit:mat?.unit||''}; });

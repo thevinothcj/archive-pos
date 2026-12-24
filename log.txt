@@ -1,0 +1,84 @@
+Xcode 26.3
+Build version 17C529
+2026-12-24 21:44:39.290 appintentsmetadataprocessor[2676:10863] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+** BUILD SUCCEEDED **
+2026-12-24 21:44:53.883 appintentsmetadataprocessor[2831:11521] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+** BUILD SUCCEEDED **
+{
+  "BuildMachineOSBuild" => "24H241"
+  "CFBundleDevelopmentRegion" => "en"
+  "CFBundleDisplayName" => "Archive Coffee"
+  "CFBundleExecutable" => "Archive"
+  "CFBundleIcons" => {
+    "CFBundlePrimaryIcon" => {
+      "CFBundleIconFiles" => [
+        0 => "AppIcon60x60"
+      ]
+      "CFBundleIconName" => "AppIcon"
+    }
+  }
+  "CFBundleIcons~ipad" => {
+    "CFBundlePrimaryIcon" => {
+      "CFBundleIconFiles" => [
+        0 => "AppIcon60x60"
+        1 => "AppIcon76x76"
+      ]
+      "CFBundleIconName" => "AppIcon"
+    }
+  }
+  "CFBundleIdentifier" => "com.thevinothcj.archivepos"
+  "CFBundleInfoDictionaryVersion" => "6.0"
+  "CFBundleName" => "Archive"
+  "CFBundlePackageType" => "APPL"
+  "CFBundleShortVersionString" => "1.0"
+  "CFBundleSupportedPlatforms" => [
+    0 => "iPhoneSimulator"
+  ]
+  "CFBundleVersion" => "1"
+  "DTCompiler" => "com.apple.compilers.llvm.clang.1_0"
+  "DTPlatformBuild" => "23C57"
+  "DTPlatformName" => "iphonesimulator"
+  "DTPlatformVersion" => "26.2"
+  "DTSDKBuild" => "23C57"
+  "DTSDKName" => "iphonesimulator26.2"
+  "DTXcode" => "2630"
+  "DTXcodeBuild" => "17C529"
+  "ITSAppUsesNonExemptEncryption" => 0
+  "LSApplicationCategoryType" => "public.app-category.business"
+  "LSRequiresIPhoneOS" => 1
+  "MinimumOSVersion" => "16.0"
+  "NSBonjourServices" => [
+    0 => "_pdl-datastream._tcp"
+  ]
+  "NSFaceIDUsageDescription" => "Unlocks the counter, so only your staff can use it."
+  "NSLocalNetworkUsageDescription" => "Finds your receipt printer and sends bills to it."
+  "UIApplicationSceneManifest" => {
+    "UIApplicationSupportsMultipleScenes" => 0
+  }
+  "UIDeviceFamily" => [
+    0 => 1
+    1 => 2
+  ]
+  "UILaunchScreen" => {
+    "UIColorName" => "LaunchBlack"
+    "UIImageName" => "LaunchLogo"
+  }
+  "UISupportedInterfaceOrientations~ipad" => [
+    0 => "UIInterfaceOrientationPortrait"
+    1 => "UIInterfaceOrientationPortraitUpsideDown"
+    2 => "UIInterfaceOrientationLandscapeLeft"
+    3 => "UIInterfaceOrientationLandscapeRight"
+  ]
+  "UISupportedInterfaceOrientations~iphone" => [
+    0 => "UIInterfaceOrientationPortrait"
+  ]
+  "WKAppBoundDomains" => [
+    0 => "archive-pos.vercel.app"
+  ]
+}
+com.thevinothcj.archivepos: 4660
+== iPad self test
+{"print":{"reply":"AA=="},"internet":{"error":"host"},"find":{"found":[]},"lock":{"minutes":0,"kind":"Face ID"},"other":"refused: unknown"}
+com.thevinothcj.archivepos: 10529
+== iPhone self test
+{"print":{"reply":"AA=="},"internet":{"error":"host"},"find":{"found":[]},"lock":{"minutes":0,"kind":"Face ID"},"other":"refused: unknown"}

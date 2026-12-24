@@ -4,7 +4,7 @@
 const SAY = {
   wrong_login:'Wrong email or password.', locked:'Too many tries. Wait 15 minutes, then try again.', bad_code:'That setup code isn’t right.', password_short:'Use a password of 10 or more characters.',
   bad_email:'Check the email address.', bad_name:'Enter a name.', already_setup:'The Superadmin account already exists. Reload and sign in.', email_used:'Someone with that email is already on the list.', wrong_current:'Your current password isn’t right.',
-  superadmin_only:'Only the Superadmin can do that.', not_yourself:'You can’t change your own access.', price_changed:'A price or the GST changed. The bill is updated. Check it, then charge again.', signed_out:'Please sign in again.',
+  superadmin_only:'Only the Superadmin can do that.', not_yourself:'You can’t change your own access.', need_ref:'Type the order ID from the Swiggy or Zomato app.', ref_used:'That order ID already has a bill today.', price_changed:'A price or the GST changed. The bill is updated. Check it, then charge again.', signed_out:'Please sign in again.',
   offline:'No connection. Your bill is still here. Try again.', no_database:'The database isn’t connected yet.', bad_data:'That couldn’t be saved.', bad_order:'Something in this bill isn’t right. Check it and try again.' };
 const say = e => e.code==='not_on_menu' ? `${e.name_} is no longer on the menu. Remove it from the bill.` : SAY[e.code] || 'Something went wrong. Try again.';
 async function call(body){

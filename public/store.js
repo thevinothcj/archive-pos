@@ -5,6 +5,8 @@ const SAY = {
   wrong_login:'Wrong email or password.', locked:'Too many tries. Wait 15 minutes, then try again.', bad_code:'That setup code isn’t right.', password_short:'Use a password of 10 or more characters.',
   bad_email:'Check the email address.', bad_name:'Enter a name.', already_setup:'The Superadmin account already exists. Reload and sign in.', email_used:'Someone with that email is already on the list.', wrong_current:'Your current password isn’t right.',
   superadmin_only:'Only the Superadmin can do that.', not_yourself:'You can’t change your own access.', need_ref:'Type the order ID from the Swiggy or Zomato app.', ref_used:'That order ID already has a bill today.', price_changed:'A price or the GST changed. The bill is updated. Check it, then charge again.', signed_out:'Please sign in again.',
+  pay_done:'That month is already paid for this person.', adv_over:'That is more than the advance they still owe.', adv_used:'This advance has already been taken back from a salary. Cancel that salary first.', net_low:'The deductions are more than the salary.', pay_changed:'Something changed for this person. Check the amount and save again.',
+  bad_date:'Check the joining date.',
   offline:'No connection. Your bill is still here. Try again.', no_database:'The database isn’t connected yet.', bad_data:'That couldn’t be saved.', bad_order:'Something in this bill isn’t right. Check it and try again.' };
 const say = e => e.code==='not_on_menu' ? `${e.name_} is no longer on the menu. Remove it from the bill.` : SAY[e.code] || 'Something went wrong. Try again.';
 async function call(body){
@@ -44,7 +46,7 @@ const downloads = { async save({filename,data}){
   const a=document.createElement('a'); a.href=URL.createObjectURL(f); a.download=filename; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 } };
 window.claude = { use: async n => { if(n==='db'){ await signedIn; return db; } return {user,downloads}[n]||null; } };
-window.ARCHIVE = { say,
+window.ARCHIVE = { say, me:()=>me,
   async charge(id,order){ const {doc}=await call({do:'charge',id,order}); local('orders/'+id,doc); return doc; },
   staff: async b => (await call({do:'staff',...b})).staff,
   password: (current,password) => call({do:'password',current,password}),

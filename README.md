@@ -11,7 +11,7 @@ Billing counter for archive. coffee, with staff logins. Hosted on Vercel, with a
 
 ## Access
 
-- **Superadmin** (owner): everything, including staff, store details, GST and backups.
+- **Superadmin** (owner): everything, including staff, payroll, store details, GST and backups. Payroll (`emp/`, `adv/`, `pay/`) is never sent to anyone else.
 - **Manager**: orders, bills, menu and prices, stock and reports.
 
 There is no public sign-up. The Superadmin adds people under Settings > Staff.

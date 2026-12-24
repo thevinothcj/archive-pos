@@ -8,7 +8,8 @@ const MENU = {
   "price": 200,
   "desc": "",
   "active": true,
-  "order": 0
+  "order": 0,
+  "temp": "hot"
  },
  "products/seed-01": {
   "name": "Americano",
@@ -16,7 +17,8 @@ const MENU = {
   "price": 250,
   "desc": "",
   "active": true,
-  "order": 1
+  "order": 1,
+  "temp": "both"
  },
  "products/seed-02": {
   "name": "Espresso Tonic",
@@ -24,7 +26,8 @@ const MENU = {
   "price": 280,
   "desc": "",
   "active": true,
-  "order": 2
+  "order": 2,
+  "temp": "cold"
  },
  "products/seed-03": {
   "name": "Cortado",
@@ -32,7 +35,8 @@ const MENU = {
   "price": 280,
   "desc": "",
   "active": true,
-  "order": 3
+  "order": 3,
+  "temp": "hot"
  },
  "products/seed-04": {
   "name": "Cappuccino",
@@ -40,7 +44,8 @@ const MENU = {
   "price": 290,
   "desc": "",
   "active": true,
-  "order": 4
+  "order": 4,
+  "temp": "both"
  },
  "products/seed-05": {
   "name": "Latte",
@@ -48,7 +53,8 @@ const MENU = {
   "price": 295,
   "desc": "",
   "active": true,
-  "order": 5
+  "order": 5,
+  "temp": "both"
  },
  "products/seed-06": {
   "name": "Flat White",
@@ -56,7 +62,8 @@ const MENU = {
   "price": 290,
   "desc": "",
   "active": true,
-  "order": 6
+  "order": 6,
+  "temp": "both"
  },
  "products/seed-07": {
   "name": "Spanish Latte",
@@ -64,7 +71,8 @@ const MENU = {
   "price": 310,
   "desc": "",
   "active": true,
-  "order": 7
+  "order": 7,
+  "temp": "both"
  },
  "products/seed-08": {
   "name": "Vietnamese Coffee",
@@ -72,7 +80,8 @@ const MENU = {
   "price": 280,
   "desc": "",
   "active": true,
-  "order": 8
+  "order": 8,
+  "temp": "both"
  },
  "products/seed-09": {
   "name": "Hot Chocolate",
@@ -80,7 +89,8 @@ const MENU = {
   "price": 310,
   "desc": "",
   "active": true,
-  "order": 9
+  "order": 9,
+  "temp": "hot"
  },
  "products/seed-10": {
   "name": "Mocha",
@@ -88,7 +98,8 @@ const MENU = {
   "price": 300,
   "desc": "",
   "active": true,
-  "order": 10
+  "order": 10,
+  "temp": "both"
  },
  "products/seed-11": {
   "name": "Irish Velvet",
@@ -96,7 +107,8 @@ const MENU = {
   "price": 280,
   "desc": "",
   "active": true,
-  "order": 11
+  "order": 11,
+  "temp": "both"
  },
  "products/seed-12": {
   "name": "Bean of Choice",
@@ -104,7 +116,8 @@ const MENU = {
   "price": null,
   "desc": "",
   "active": true,
-  "order": 12
+  "order": 12,
+  "temp": "both"
  },
  "products/seed-13": {
   "name": "Vanilla Haze",
@@ -112,7 +125,8 @@ const MENU = {
   "price": 350,
   "desc": "",
   "active": true,
-  "order": 13
+  "order": 13,
+  "temp": "both"
  },
  "products/seed-14": {
   "name": "Pine & Ember",
@@ -120,7 +134,8 @@ const MENU = {
   "price": 350,
   "desc": "",
   "active": true,
-  "order": 14
+  "order": 14,
+  "temp": "both"
  },
  "products/seed-15": {
   "name": "Warmth",
@@ -128,7 +143,8 @@ const MENU = {
   "price": 350,
   "desc": "",
   "active": true,
-  "order": 15
+  "order": 15,
+  "temp": "both"
  },
  "products/seed-16": {
   "name": "Coconut Cloud",
@@ -136,7 +152,8 @@ const MENU = {
   "price": 360,
   "desc": "",
   "active": true,
-  "order": 16
+  "order": 16,
+  "temp": "both"
  },
  "products/seed-17": {
   "name": "Matcha Berry",
@@ -144,7 +161,8 @@ const MENU = {
   "price": 380,
   "desc": "",
   "active": true,
-  "order": 17
+  "order": 17,
+  "temp": "both"
  },
  "products/seed-18": {
   "name": "Matcha Latte",
@@ -152,7 +170,8 @@ const MENU = {
   "price": 340,
   "desc": "",
   "active": true,
-  "order": 18
+  "order": 18,
+  "temp": "both"
  },
  "products/seed-19": {
   "name": "Cereal Milk Matcha",
@@ -160,7 +179,8 @@ const MENU = {
   "price": 380,
   "desc": "",
   "active": true,
-  "order": 19
+  "order": 19,
+  "temp": "both"
  }
 };
 let docs = {}, idb = null; const subs = new Set();

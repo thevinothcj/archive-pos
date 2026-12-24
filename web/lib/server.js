@@ -5,7 +5,7 @@ import MENU from './menu.js';
 const scrypt = promisify(crypto.scrypt), sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 const id = () => crypto.randomBytes(9).toString('base64url');
 const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
-const DAYS = 30, TRIES = 8, LOCK_MIN = 15;
+const DAYS = 30, TRIES = 8, ANYWHERE = 100, LOCK_MIN = 15, PAGE = 1000;
 class Stop extends Error { constructor(status, error, more) { super(error); this.status = status; this.body = { error, ...more }; } }
 
 export const SCHEMA = `
@@ -16,6 +16,7 @@ create table if not exists sessions(token text primary key, staff_id text not nu
 create table if not exists tries(key text primary key, n int not null, since timestamptz not null default now());
 create table if not exists docs(path text primary key, data jsonb, rev bigint not null, gone boolean not null default false);
 create index if not exists docs_rev on docs(rev);
+create index if not exists docs_orders_at on docs((data->>'at'),path) where path like 'orders/%';
 create table if not exists counters(k text primary key, v bigint not null);
 insert into counters values('rev',0) on conflict do nothing;`;
 let ready;
@@ -69,7 +70,7 @@ const PRIVATE = ['emp', 'adv', 'pay'];
 /* the server works out every price, tax and bill number itself */
 async function charge(pool, me, b) {
   const o = b.order || {}, path = 'orders/' + b.id, items = Array.isArray(o.items) ? o.items : [];
-  if (!/^orders\/[\w-]{8,60}$/.test(path) || !items.length || items.length > 100) throw new Stop(400, 'bad_order');
+  if (!/^orders\/[\w-]{8,60}$/.test(path) || !items.length || items.length > 100 || items.some(i => !i || typeof i !== 'object') || (!APPS.includes(o.type) && !String(o.tender || '').trim())) throw new Stop(400, 'bad_order');
   return tx(pool, async q => {
     await q("select v from counters where k='rev' for update");
     const [seen] = await q('select data from docs where path=$1', [path]); if (seen) return seen.data;
@@ -78,7 +79,7 @@ async function charge(pool, me, b) {
     if (app && !/^[A-Z0-9][A-Z0-9-]{2,}$/.test(ref)) throw new Stop(400, 'need_ref');
     const rows = await q("select path,data from docs where path = any($1) and not gone", [items.map(i => 'products/' + i.pid)]), menu = Object.fromEntries(rows.map(r => [r.path.slice(9), r.data]));
     const base = [], lines = items.map(i => {
-      const p = menu[i.pid], qty = Number(i.qty), note = String(i.note || '').slice(0, 200), bean = String(i.bean || '').trim().slice(0, 60);
+      const p = Object.hasOwn(menu, i.pid) ? menu[i.pid] : null, qty = Number(i.qty), note = String(i.note || '').slice(0, 200), bean = String(i.bean || '').trim().slice(0, 60);
       if (!p || p.active === false) throw new Stop(409, 'not_on_menu', { name: String(i.name || 'A drink').slice(0, 80) });
       if (!Number.isInteger(qty) || qty < 1 || qty > 200) throw new Stop(400, 'bad_order');
       let rate = p.price, name = p.name;
@@ -91,6 +92,7 @@ async function charge(pool, me, b) {
     const tax = cfg.gstInclusive ? (g ? r2(net - net / (1 + g)) : 0) : r2(net * g), gross = cfg.gstInclusive ? net : net + tax;
     const card = !app && Object.hasOwn(CARDS, o.tender), cardPct = card ? Number(cfg[CARDS[o.tender]]) || 0 : 0, onBill = card && cfg.cardBy !== 'shop', fee = r2((cfg.gstInclusive ? net - tax : net) * cardPct / 100), extra = onBill ? fee : 0, total = Math.round(gross + extra);
     if (total !== Number(o.total)) throw new Stop(409, 'price_changed', { rates: base });
+    if (!app && o.tender === 'Cash' && Number(o.cashReceived) > 0 && Number(o.cashReceived) < total) throw new Stop(400, 'cash_short');
     const now = new Date(), day = new Date(now.getTime() + 330 * 60000).toISOString().slice(0, 10);
     if (app && (await q("select 1 from docs where path like 'orders/%' and data->>'day'=$1 and data->>'type'=$2 and data->>'ref'=$3 and data->>'status'<>'cancelled'", [day, o.type, ref])).length) throw new Stop(409, 'ref_used');
     const [n] = await q('insert into counters values($1,1) on conflict(k) do update set v=counters.v+1 returning v', ['bill:' + day]);
@@ -141,19 +143,35 @@ async function payroll(pool, me, kind, path, d) {
   });
 }
 
+/* stock, purchases and parked bills are rebuilt field by field, so nothing unexpected is ever kept or shown on another screen */
+const text = (v, l) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').trim().slice(0, l);
+const amount = (v, max = 1e8) => { const n = v === null || v === undefined || v === '' ? 0 : Number(v); if (typeof v === 'object' && v !== null || !(n >= 0 && n < max)) throw new Stop(400, 'bad_data'); return Math.round(n * 1000) / 1000; };
+const stamp = v => { if (typeof v !== 'string' || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v) || Number.isNaN(Date.parse(v))) throw new Stop(400, 'bad_data'); return v; };
+const list = v => { if (!Array.isArray(v) || !v.length || v.length > 200 || v.some(i => !i || typeof i !== 'object')) throw new Stop(400, 'bad_data'); return v; };
+const need = v => { if (!v) throw new Stop(400, 'bad_data'); return v; };
+const CLEAN = {
+  products: d => ({ name: need(text(d.name, 80)), category: text(d.category, 60) || 'General', price: d.price ?? null, desc: text(d.desc, 300), active: d.active !== false, order: Number.isFinite(d.order) ? d.order : 999, temp: ['hot', 'cold', 'both'].includes(d.temp) ? d.temp : undefined, coldPrice: d.coldPrice ?? null, veg: typeof d.veg === 'boolean' ? d.veg : undefined }),
+  materials: d => ({ name: need(text(d.name, 120)), category: text(d.category, 60) || 'General', unit: text(d.unit, 20), onHand: Number.isFinite(d.onHand) && Math.abs(d.onHand) < 1e8 ? d.onHand : amount(d.onHand), reorder: amount(d.reorder), cost: amount(d.cost), lastCount: d.lastCount ? stamp(d.lastCount) : undefined }),
+  purchases: d => { const total = amount(d.total), paid = amount(d.paid); if (paid > total + .01 || !/^\d{4}-\d\d-\d\d$/.test(d.day)) throw new Stop(400, 'bad_data');
+    return { vendor: need(text(d.vendor, 120)), ref: text(d.ref, 80), at: stamp(d.at), day: d.day, items: list(d.items).map(i => ({ name: need(text(i.name, 120)), qty: amount(i.qty), rate: amount(i.rate), unit: text(i.unit, 20) })), total, paid, status: d.status === 'received' ? 'received' : 'ordered', receivedAt: d.receivedAt ? stamp(d.receivedAt) : undefined, by: text(d.by, 80) || null }; },
+  parked: d => ({ at: stamp(d.at), label: text(d.label, 80) || 'Bill', items: list(d.items).map(i => ({ pid: text(i.pid, 80), name: text(i.name, 160), rate: amount(i.rate), qty: Math.max(1, Math.round(amount(i.qty, 201))), note: text(i.note, 200), bean: text(i.bean, 60) })),
+    cust: { name: text(d.cust?.name, 60), phone: text(d.cust?.phone, 20) }, otype: text(d.otype, 30), ref: text(d.ref, 40), disc: text(d.disc, 12), dep: '', seats: [], total: amount(d.total) })
+};
+
 async function put(pool, me, b) {
   const { path, data } = b;
   if (!KEEP.test(path) || !data || typeof data !== 'object' || Array.isArray(data) || JSON.stringify(data).length > 60000) throw new Stop(400, 'bad_data');
   const kind = path.split('/')[0];
   if (kind === 'config' && (me.role !== 'superadmin' || path !== 'config/store')) throw new Stop(403, 'superadmin_only');
   if (kind === 'config' && !(Number(data.gstRate) >= 0 && Number(data.gstRate) <= 50 && (data.onlineUp === undefined || (Number(data.onlineUp) >= 0 && Number(data.onlineUp) <= 100)))) throw new Stop(400, 'bad_data');
+  if (kind === 'config' && ['orderTypes', 'tenders'].some(k => data[k] !== undefined && !(Array.isArray(data[k]) && data[k].length && data[k].length <= 20 && data[k].every(x => typeof x === 'string')))) throw new Stop(400, 'bad_data');
   if (kind === 'config' && (!['debitPct', 'creditPct'].every(k => data[k] === undefined || (typeof data[k] === 'number' && data[k] >= 0 && data[k] <= 10)) || ![undefined, 'shop', 'customer'].includes(data.cardBy))) throw new Stop(400, 'bad_data');
   if (PRIVATE.includes(kind)) { if (me.role !== 'superadmin') throw new Stop(403, 'superadmin_only'); return payroll(pool, me, kind, path, data); }
   const money = v => v === null || v === undefined || (typeof v === 'number' && v >= 0 && v < 1e6);
   if (kind === 'products' && (typeof data.name !== 'string' || !data.name.trim() || !money(data.price) || !money(data.coldPrice))) throw new Stop(400, 'bad_data');
   return tx(pool, async q => {
     await q("select v from counters where k='rev' for update");
-    let next = data;
+    let next = CLEAN[kind] ? CLEAN[kind](data) : data;
     if (kind === 'orders') { // a bill is never rewritten: it can be marked made, or cancelled once
       const [r] = await q('select data from docs where path=$1 and not gone', [path]); if (!r) throw new Stop(404, 'no_bill');
       next = { ...r.data, made: !!data.made };
@@ -182,7 +200,7 @@ async function staff(pool, me, b) {
       if (!made.length) throw new Stop(409, 'email_used');
     } else if (b.op !== 'list') {
       const [s] = await q('select * from staff where id=$1', [String(b.id)]); if (!s) throw new Stop(404, 'no_staff');
-      if (b.op === 'password') { await q('update staff set pass=$2 where id=$1', [s.id, await hash(goodPass(b.password))]); await q('delete from sessions where staff_id=$1 and token<>$2', [s.id, me.token]); await q('delete from tries where key=$1', ['mail:' + s.email]); }
+      if (b.op === 'password') { if (s.id === me.id) throw new Stop(400, 'not_yourself'); await q('update staff set pass=$2 where id=$1', [s.id, await hash(goodPass(b.password))]); await q('delete from sessions where staff_id=$1 and token<>$2', [s.id, me.token]); await q("delete from tries where key=$1 or starts_with(key,$1||'|')", ['mail:' + s.email]); }
       else if (b.op === 'details') await q('update staff set name=$2,title=$3,joined=$4 where id=$1', [s.id, cleanName(b.name), String(b.title || '').trim().slice(0, 60), cleanJoined(b.joined)]);
       else {
         if (s.id === me.id) throw new Stop(400, 'not_yourself');
@@ -200,6 +218,7 @@ export async function handle(pool, b, ctx) {
   catch (e) { if (e instanceof Stop) return { status: e.status, body: e.body, cookie: e.body.error === 'signed_out' && token(ctx) ? cookie(ctx, '', 0) : undefined }; throw e; }
 }
 async function route(pool, b, ctx) {
+  if (!b || typeof b !== 'object') throw new Stop(400, 'bad_request');
   await setup(pool);
   const q = (t, v) => pool.query(t, v).then(r => r.rows), ipKey = ['ip:' + ctx.ip, 40];
   if (b.do === 'setup') {
@@ -217,10 +236,10 @@ async function route(pool, b, ctx) {
     return { cookie: set, body: { ok: true } };
   }
   if (b.do === 'login') {
-    const email = cleanEmail(b.email); await attempt(pool, [ipKey, ['mail:' + email, TRIES]]);
+    const email = cleanEmail(b.email); await attempt(pool, [ipKey, [`mail:${email}|${ctx.ip}`, TRIES], ['mail:' + email, ANYWHERE]]);
     const [s] = await q('select * from staff where email=$1', [email]), ok = await matches(String(b.password || '').slice(0, 200), s?.pass || DUMMY);
     if (!s || !ok || !s.active) throw new Stop(401, 'wrong_login');
-    await q('delete from tries where key=$1', ['mail:' + email]);
+    await q(`delete from tries where key=any($1) or since<now()-interval '1 day'`, [[`mail:${email}|${ctx.ip}`, 'mail:' + email]]);
     return { cookie: await start(q, ctx, s.id), body: { ok: true } };
   }
   const t = token(ctx), [me] = t ? await q('select s.*, x.token from sessions x join staff s on s.id=x.staff_id where x.token=$1 and x.expires_at>now() and s.active', [sha(t)]) : [];
@@ -228,23 +247,29 @@ async function route(pool, b, ctx) {
   if (!me) throw new Stop(401, 'signed_out');
   if (b.do === 'logout') { await q('delete from sessions where token=$1', [me.token]); return { cookie: cookie(ctx, '', 0), body: { ok: true } }; }
   if (b.do === 'password') {
-    await attempt(pool, [['mail:' + me.email, TRIES]]);
-    if (!await matches(String(b.current || ''), me.pass)) throw new Stop(403, 'wrong_current');
-    await q('update staff set pass=$2 where id=$1', [me.id, await hash(goodPass(b.password))]); await q('delete from sessions where staff_id=$1 and token<>$2', [me.id, me.token]); await q('delete from tries where key=$1', ['mail:' + me.email]);
+    await attempt(pool, [['self:' + me.id, TRIES]]);
+    if (!await matches(String(b.current || '').slice(0, 200), me.pass)) throw new Stop(403, 'wrong_current');
+    await q('update staff set pass=$2 where id=$1', [me.id, await hash(goodPass(b.password))]); await q('delete from sessions where staff_id=$1 and token<>$2', [me.id, me.token]); await q('delete from tries where key=$1', ['self:' + me.id]);
     return { body: { ok: true } };
   }
   if (b.do === 'sync') {
     const since = Number(b.since) || 0, mine = me.role === 'superadmin' ? '' : ` and split_part(path,'/',1) not in ('${PRIVATE.join("','")}')`;
     const rows = since ? await q(`select path,data,gone,rev from docs where rev>$1${mine} order by rev limit 1500`, [since])
-      : await q(`select path,data,gone,rev from docs where not gone and path not like 'orders/%'${mine} union all (select path,data,gone,rev from docs where path like 'orders/%' order by data->>'at' desc limit 1000)`);
+      : await q(`select path,data,gone,rev from docs where not gone and path not like 'orders/%'${mine} union all (select path,data,gone,rev from docs where path like 'orders/%' order by data->>'at' desc, path desc limit ${PAGE})`);
+    const bills = since ? [] : rows.filter(r => r.path.startsWith('orders/')), last = bills.length === PAGE ? bills.reduce((a, r) => (r.data.at < a.data.at || (r.data.at === a.data.at && r.path < a.path) ? r : a)) : null;
     const rev = since && rows.length === 1500 ? rows.at(-1).rev : undefined;
-    return { body: { me: pub(me), rev: Number(rev ?? Math.max(since, ...rows.map(r => Number(r.rev)), 0)), more: !!rev, docs: rows.filter(r => !r.gone).map(r => [r.path, r.data]), gone: rows.filter(r => r.gone).map(r => r.path),
+    return { body: { me: pub(me), rev: Number(rev ?? Math.max(since, ...rows.map(r => Number(r.rev)), 0)), more: !!rev, ...(!since && { older: last && [last.data.at, last.path] }), docs: rows.filter(r => !r.gone).map(r => [r.path, r.data]), gone: rows.filter(r => r.gone).map(r => r.path),
       people: Object.fromEntries((await q('select id,name from staff')).map(p => [p.id, p.name])) } };
+  }
+  if (b.do === 'older') { // bills before the ones a device already has, a page at a time
+    const [at, path] = Array.isArray(b.before) ? b.before.map(String) : []; if (!at || !path) throw new Stop(400, 'bad_request');
+    const rows = await q(`select path,data from docs where path like 'orders/%' and (data->>'at',path)<($1,$2) order by data->>'at' desc, path desc limit ${PAGE}`, [at, path]), l = rows.at(-1);
+    return { body: { docs: rows.map(r => [r.path, r.data]), older: rows.length === PAGE ? [l.data.at, l.path] : null } };
   }
   if (b.do === 'charge') return { body: { doc: await charge(pool, me, b) } };
   if (b.do === 'put') return { body: { doc: await put(pool, me, b) } };
   if (b.do === 'del') {
-    if (!/^(products|parked|materials|purchases)\/[\w.-]{1,80}$/.test(b.path)) throw new Stop(400, 'bad_data');
+    if (!/^(products|parked|materials)\/[\w.-]{1,80}$/.test(b.path)) throw new Stop(400, 'bad_data');
     await tx(pool, async t => { const r = await nextRev(t); await t('update docs set gone=true,data=null,rev=$2 where path=$1', [b.path, r]); }); return { body: { ok: true } };
   }
   if (b.do === 'staff') return { body: await staff(pool, me, b) };

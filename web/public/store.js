@@ -6,7 +6,7 @@ const SAY = {
   bad_email:'Check the email address.', bad_name:'Enter a name.', already_setup:'The Superadmin account already exists. Reload and sign in.', email_used:'Someone with that email is already on the list.', wrong_current:'Your current password isn’t right.',
   superadmin_only:'Only the Superadmin can do that.', not_yourself:'You can’t change your own access.', need_ref:'Type the order ID from the Swiggy or Zomato app.', ref_used:'That order ID already has a bill today.', price_changed:'A price or the GST changed. The bill is updated. Check it, then charge again.', signed_out:'Please sign in again.',
   pay_done:'That month is already paid for this person.', adv_over:'That is more than the advance they still owe.', adv_used:'This advance has already been taken back from a salary. Cancel that salary first.', net_low:'The deductions are more than the salary.', pay_changed:'Something changed for this person. Check the amount and save again.',
-  bad_date:'Check the joining date.',
+  cash_short:'The cash received is less than the total.', bad_date:'Check the joining date.',
   offline:'No connection. Your bill is still here. Try again.', no_database:'The database isn’t connected yet.', bad_data:'That couldn’t be saved.', bad_order:'Something in this bill isn’t right. Check it and try again.' };
 const say = e => e.code==='not_on_menu' ? `${e.name_} is no longer on the menu. Remove it from the bill.` : SAY[e.code] || 'Something went wrong. Try again.';
 async function call(body){
@@ -17,14 +17,22 @@ async function call(body){
   if(j.error==='signed_out' && me) gate();
   throw Object.assign(new Error(j.error),{code:j.error,rates:j.rates,name_:j.name});
 }
-let docs={}, rev=0, me=null, people={}, busy=null, again=false, open_; const subs=new Set(), signedIn=new Promise(r=>open_=r);
+let older=null, fetching=null, docs={}, rev=0, me=null, people={}, busy=null, again=false, open_; const subs=new Set(), signedIn=new Promise(r=>open_=r);
 const tell = paths => subs.forEach(s=>{ if(!paths || paths.some(s.hit)) s.run(); });
 function sync(){
   if(busy){ again=true; return busy; }
   return busy=(async()=>{ try{ let more; do{ again=false;
       const j=await call({do:'sync',since:rev}); if(me && (j.me.id!==me.id || j.me.role!==me.role)){ location.reload(); return; }
-      me=j.me; people=j.people; rev=j.rev; more=j.more; const hit=[]; for(const [p,d] of j.docs){ docs[p]=d; hit.push(p); } for(const p of j.gone){ if(p in docs){ delete docs[p]; hit.push(p); } } if(hit.length){ awake=Date.now(); tell(hit); }
+      me=j.me; people=j.people; rev=j.rev; if('older' in j) older=j.older; more=j.more; const hit=[]; for(const [p,d] of j.docs){ docs[p]=d; hit.push(p); } for(const p of j.gone){ if(p in docs){ delete docs[p]; hit.push(p); } } if(hit.length){ awake=Date.now(); tell(hit); }
     } while(more||again); } finally{ busy=null; } })();
+}
+/* a device starts with the newest 1,000 bills. Looking further back fetches the rest, a page at a time. True while bills for that day are still on the way */
+const dayOf = iso => new Date(Date.parse(iso)+330*60000).toISOString().slice(0,10);
+function missing(from){
+  if(!older || dayOf(older[0])<from) return false;
+  fetching ||= (async()=>{ try{ while(older && dayOf(older[0])>=from){ const j=await call({do:'older',before:older}); for(const [p,d] of j.docs) if(!(p in docs)) docs[p]=d; older=j.older; } tell(['orders/']); }
+    catch(e){ await new Promise(r=>setTimeout(r,5000)); setTimeout(()=>tell(['orders/'])); } finally{ fetching=null; } })();
+  return true;
 }
 const quiet = () => sync().catch(()=>{});
 const local = (p,d) => { if(d) docs[p]=d; else delete docs[p]; tell([p]); quiet(); };
@@ -46,11 +54,11 @@ const downloads = { async save({filename,data}){
   const a=document.createElement('a'); a.href=URL.createObjectURL(f); a.download=filename; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 } };
 window.claude = { use: async n => { if(n==='db'){ await signedIn; return db; } return {user,downloads}[n]||null; } };
-window.ARCHIVE = { say, me:()=>me,
+window.ARCHIVE = { say, me:()=>me, missing,
   async charge(id,order){ const {doc}=await call({do:'charge',id,order}); local('orders/'+id,doc); return doc; },
   staff: async b => (await call({do:'staff',...b})).staff,
   password: (current,password) => call({do:'password',current,password}),
-  async signOut(){ try{ await call({do:'logout'}); }catch(e){ if(e.code==='offline') return; } location.reload(); },
+  async signOut(){ try{ await call({do:'logout'}); }catch(e){ if(e.code==='offline') throw e; } location.reload(); },
   async backup(){ const all={}; let after=''; do{ const j=await call({do:'backup',after}); for(const [p,d] of j.docs) all[p]=d; after=j.next; } while(after); return JSON.stringify({app:'archive-pos',saved:new Date().toISOString(),docs:all}); } };
 
 /* ---------- the sign-in page ---------- */
@@ -81,7 +89,8 @@ let awake=Date.now(); addEventListener('pointerdown',()=>{ const slept=Date.now(
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden && me && !gateEl) quiet(); });
 addEventListener('DOMContentLoaded',async function begin(){
   try{ const w=await call({do:'who'}); if(w.me) await enter(); else gate(w.setup); }
-  catch(e){ gate(false); gateEl.querySelector('.err').textContent=e.code==='offline'?'No connection. Reload when you’re back online.':say(e); }
+  catch(e){ gate(false); const er=gateEl.querySelector('.err'); er.textContent=e.code==='offline'?'No connection. Trying again…':say(e);
+    if(e.code==='offline'){ const go=async()=>{ if(!gateEl || me) return; try{ const w=await call({do:'who'}); if(!gateEl) return; if(w.me) await enter(); else if(w.setup){ gateEl.remove(); gateEl=null; gate(true); } else if(/^No connection/.test(er.textContent)) er.textContent=''; }catch(x){ setTimeout(go,4000); } }; setTimeout(go,4000); } }
 });
 if('serviceWorker' in navigator && location.protocol==='https:') addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 })();

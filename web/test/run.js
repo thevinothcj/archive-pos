@@ -46,7 +46,7 @@ ok('bill cannot be deleted', (await mgr({ do: 'del', path: P })).s === 400);
 ok('bill cannot be invented', (await mgr({ do: 'put', path: 'orders/zzzzzzzz', data: { total: 5 } })).s === 404);
 e = await mgr({ do: 'put', path: P, data: { status: 'cancelled' } }); const e2 = await mgr({ do: 'put', path: P, data: { status: 'paid', made: true } }); ok('cancel sticks and is signed', e2.doc.status === 'cancelled' && e.doc.cancelledBy === c.doc.by);
 const s2 = await B({ do: 'sync', since: y.rev }); ok('sync brings changes', s2.docs.some(d => d[0] === P && d[1].status === 'cancelled') && s2.docs.length === 18);
-await mgr({ do: 'put', path: 'parked/x1', data: { a: 1 } }); await mgr({ do: 'del', path: 'parked/x1' }); ok('delete syncs', (await B({ do: 'sync', since: s2.rev })).gone.includes('parked/x1'));
+await mgr({ do: 'put', path: 'parked/x1', data: { at: '2026-01-05T05:00:00.000Z', label: 'Asha', items: [{ pid: 'p', name: 'Latte', rate: 295, qty: 1 }], total: 310 } }); await mgr({ do: 'del', path: 'parked/x1' }); ok('delete syncs', (await B({ do: 'sync', since: s2.rev })).gone.includes('parked/x1'));
 ok('bad path', (await B({ do: 'put', path: 'staff/x', data: {} })).s === 400);
 await B({ do: 'put', path: 'config/store', data: { gstRate: 0, prefix: 'AR' } }); ok('gst change caught', (await mgr({ do: 'charge', id: 'bill-gggggggg', order: ord([it('Espresso')], 210) })).error === 'price_changed');
 /* card charges */
@@ -72,6 +72,16 @@ ok('payroll cannot be deleted', (await B({ do: 'del', path: 'pay/p1' })).s === 4
 const ms = await mgr({ do: 'sync' }), md = await mgr({ do: 'sync', since: 1 }), bs = await B({ do: 'sync' }), priv = d => d[0].match(/^(emp|adv|pay)\//);
 ok('manager never receives payroll', !ms.docs.some(priv) && !md.docs.some(priv) && !JSON.stringify([ms, md]).includes('31000')); ok('owner does', bs.docs.filter(priv).length === 3);
 await pr('pay/p1', { status: 'cancelled' }); ok('cancelled month can be paid again', (await pr('pay/p3', pay({ advance: 5000, net: 24500 }))).doc?.net === 24500);
+/* what a tampered request must never do */
+const HTML = '<img src=x onerror=alert(1)>', buy = (id, x = {}) => mgr({ do: 'put', path: 'purchases/' + id, data: { vendor: 'Dairy', ref: '', at: '2026-01-05T05:00:00.000Z', day: '2026-01-05', items: [{ name: 'Milk', qty: 2, rate: 60, unit: 'l' }], total: 120, paid: 0, status: 'ordered', ...x } });
+ok('purchase saved', (await buy('t1')).doc?.total === 120); ok('purchase quantity must be a number', (await buy('t2', { items: [{ name: 'Milk', qty: HTML, rate: 1 }] })).s === 400); ok('purchase needs items', (await buy('t3', { items: undefined })).s === 400);
+ok('unknown fields dropped', !('evil' in (await buy('t1', { evil: HTML })).doc)); ok('purchase stays on record', (await mgr({ do: 'del', path: 'purchases/t1' })).s === 400);
+ok('stock must be a number', (await mgr({ do: 'put', path: 'materials/t1', data: { name: 'Milk', onHand: HTML } })).s === 400); ok('parked quantity must be a number', (await mgr({ do: 'put', path: 'parked/t1', data: { at: '2026-01-05T05:00:00.000Z', items: [{ pid: 'p', name: 'x', rate: 1, qty: HTML }], total: 1 } })).s === 400);
+ok('made-up item refused', (await mgr({ do: 'charge', id: 'proto-000001', order: ord([{ pid: 'constructor', qty: 1, rate: 5, bean: 'x' }], 5) })).error === 'not_on_menu');
+ok('payment method needed', (await mgr({ do: 'charge', id: 'notender-001', order: ord([it('Espresso')], 210, { tender: ' ' }) })).s === 400); ok('short cash refused', (await mgr({ do: 'charge', id: 'lowcash-0001', order: ord([it('Espresso')], 210, { tender: 'Cash', cashReceived: 50 }) })).error === 'cash_short');
+ok('older bills need sign-in', (await client()({ do: 'older', before: ['9', 'z'] })).s === 401); ok('older bills', (await mgr({ do: 'older', before: ['9999', 'z'] })).docs.length > 5);
+ok('own password not changed from the staff list', (await B({ do: 'staff', op: 'password', id: (await B({ do: 'who' })).me.id, password: 'owner-pass-9' })).error === 'not_yourself');
+await B({ do: 'del', path: 'parked/x1' });
 const mm = (await B({ do: 'staff', op: 'list' })).staff.find(x => x.role === 'manager'); ok('details saved', (await B({ do: 'staff', op: 'details', id: mm.id, name: 'Meena R', title: 'Store manager', joined: '2025-03-10' })).staff.some(x => x.title === 'Store manager' && x.joined === '2025-03-10'));
 ok('they see their own details', (y => y.me.title === 'Store manager' && y.me.joined === '2025-03-10')(await mgr({ do: 'sync', since: 1 }))); ok('future joining date refused', (await B({ do: 'staff', op: 'details', id: mm.id, name: 'M', joined: '2999-01-01' })).error === 'bad_date'); ok('manager cannot change details', (await mgr({ do: 'staff', op: 'details', id: mm.id, name: 'Boss' })).s === 403);
 const list = (await B({ do: 'staff', op: 'list' })).staff, mid = list.find(s => s.role === 'manager').id, bid = list.find(s => s.role === 'superadmin').id;
@@ -80,7 +90,7 @@ ok('no hashes leak', !JSON.stringify(list).includes('pass'));
 await B({ do: 'staff', op: 'active', id: mid, active: false }); ok('turned off: signed out at once', (await mgr({ do: 'sync' })).s === 401); ok('turned off: cannot sign in', (await mgr({ do: 'login', email: 'meena@example.com', password: 'manager-pw-1' })).s === 401);
 await B({ do: 'staff', op: 'active', id: mid, active: true }); await B({ do: 'staff', op: 'password', id: mid, password: 'brand-new-pw-2' }); ok('new password', (await mgr({ do: 'login', email: 'meena@example.com', password: 'brand-new-pw-2' })).s === 200);
 ok('own password needs current', (await mgr({ do: 'password', current: 'x', password: 'another-pw-33' })).error === 'wrong_current'); ok('own password', (await mgr({ do: 'password', current: 'brand-new-pw-2', password: 'another-pw-33' })).ok);
-ok('backup', (await B({ do: 'backup' })).docs.length === 48);
+ok('backup', (await B({ do: 'backup' })).docs.length === 49);
 const g = await Promise.all(Array.from({ length: 12 }, () => O({ do: 'login', email: 'meena@example.com', password: 'guess-guess' }))); ok('guessing locks', g.filter(x => x.s === 429).length >= 4); ok('locked even with right one', (await O({ do: 'login', email: 'meena@example.com', password: 'another-pw-33' })).s === 429); ok('others unaffected', (await O({ do: 'login', email: 'owner@example.com', password: pw })).s === 200);
 await mgr({ do: 'logout' }); ok('signed out', (await mgr({ do: 'sync' })).s === 401);
 console.log(`${n - bad} of ${n} checks passed`); server.close(); process.exit(bad ? 1 : 0);

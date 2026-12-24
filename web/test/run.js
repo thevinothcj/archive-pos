@@ -29,7 +29,7 @@ ok('retry is same bill', (await mgr({ do: 'charge', id: 'bill-aaaaaaaa', order: 
 ok('fake price refused', (await mgr({ do: 'charge', id: 'bill-bbbbbbbb', order: ord([it('Latte', 1, { rate: 1 })], 1) })).error === 'price_changed');
 ok('bean', (await mgr({ do: 'charge', id: 'bill-cccccccc', order: ord([it('Bean of Choice', 1, { rate: 320, bean: 'Attikan' })], 336) })).doc.items[0].name === 'Bean of Choice: Attikan');
 ok('bean needs price', (await mgr({ do: 'charge', id: 'bill-dddddddd', order: ord([it('Bean of Choice', 1, { rate: 0 })], 0) })).s === 400);
-await mgr({ do: 'put', path: 'products/' + menu.Mocha.pid, data: { ...menu.Mocha, pid: undefined, coldPrice: 330 } });
+await B({ do: 'put', path: 'products/' + menu.Mocha.pid, data: { ...menu.Mocha, pid: undefined, coldPrice: 330 } });
 ok('cold price', (await mgr({ do: 'charge', id: 'bill-eeeeeeee', order: ord([it('Mocha', 1, { note: 'Cold, No sugar' })], 347) })).doc.items[0].rate === 330);
 ok('cash change', (await B({ do: 'charge', id: 'bill-ffffffff', order: ord([it('Espresso')], 158, { tender: 'Cash', cashReceived: 500, discount: 50 }) })).doc.change === 342);
 const many = await Promise.all(Array.from({ length: 12 }, (_, i) => (i % 2 ? mgr : B)({ do: 'charge', id: 'rush-0000000' + i, order: ord([it('Espresso')], 210) })));
@@ -72,6 +72,11 @@ ok('payroll cannot be deleted', (await B({ do: 'del', path: 'pay/p1' })).s === 4
 const ms = await mgr({ do: 'sync' }), md = await mgr({ do: 'sync', since: 1 }), bs = await B({ do: 'sync' }), priv = d => d[0].match(/^(emp|adv|pay)\//);
 ok('manager never receives payroll', !ms.docs.some(priv) && !md.docs.some(priv) && !JSON.stringify([ms, md]).includes('31000')); ok('owner does', bs.docs.filter(priv).length === 3);
 await pr('pay/p1', { status: 'cancelled' }); ok('cancelled month can be paid again', (await pr('pay/p3', pay({ advance: 5000, net: 24500 }))).doc?.net === 24500);
+/* the menu and its prices belong to the owner */
+{ const L = menu.Latte, path = 'products/' + L.pid, d = { ...L, pid: undefined }; const h = await mgr({ do: 'put', path, data: { ...d, name: 'Cheap', price: 1, active: false } });
+  ok('manager can hide a drink but not reprice or rename it', h.doc?.price === L.price && h.doc.name === 'Latte' && h.doc.active === false); ok('manager can show it again', (await mgr({ do: 'put', path, data: d })).doc?.active === true);
+  ok('manager cannot add a drink', (await mgr({ do: 'put', path: 'products/newone', data: { name: 'Free', price: 1 } })).error === 'menu_owner'); ok('manager cannot delete a drink', (await mgr({ do: 'del', path })).error === 'menu_owner');
+  ok('owner can reprice', (await B({ do: 'put', path, data: { ...d, price: 300 } })).doc?.price === 300); await B({ do: 'put', path, data: d }); }
 /* what a manager may and may not do */
 const dd = (who, id, disc, total) => who({ do: 'charge', id, order: ord([it('Espresso')], total, { discount: disc }) });
 ok('manager discount within the limit', (await dd(mgr, 'disc-0000001', 40, 168)).doc?.total === 168); ok('manager discount over the limit', (y => y.error === 'disc_limit' && y.max === 20)(await dd(mgr, 'disc-0000002', 41, 167))); ok('owner has no limit', (await dd(B, 'disc-0000003', 200, 0)).doc?.total === 0);

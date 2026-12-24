@@ -175,6 +175,10 @@ async function put(pool, me, b) {
   return tx(pool, async q => {
     await q("select v from counters where k='rev' for update");
     let next = CLEAN[kind] ? CLEAN[kind](data) : data;
+    if (kind === 'products' && me.role !== 'superadmin') { // a manager can only hide a drink that ran out, or show it again
+      const [r] = await q('select data from docs where path=$1 and not gone', [path]); if (!r) throw new Stop(403, 'menu_owner');
+      next = { ...r.data, active: data.active !== false };
+    }
     if (kind === 'orders') { // a bill is never rewritten: it can be marked made, or cancelled once
       const [r] = await q('select data from docs where path=$1 and not gone', [path]); if (!r) throw new Stop(404, 'no_bill');
       next = { ...r.data, made: !!data.made };
@@ -274,6 +278,7 @@ async function route(pool, b, ctx) {
   if (b.do === 'put') return { body: { doc: await put(pool, me, b) } };
   if (b.do === 'del') {
     if (!/^(products|parked|materials)\/[\w.-]{1,80}$/.test(b.path)) throw new Stop(400, 'bad_data');
+    if (b.path.startsWith('products/') && me.role !== 'superadmin') throw new Stop(403, 'menu_owner');
     await tx(pool, async t => { const r = await nextRev(t); await t('update docs set gone=true,data=null,rev=$2 where path=$1', [b.path, r]); }); return { body: { ok: true } };
   }
   if (b.do === 'staff') return { body: await staff(pool, me, b) };

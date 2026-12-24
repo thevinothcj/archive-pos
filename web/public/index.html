@@ -665,7 +665,7 @@ function vPos(){
   const slot = `<div class="slot"><div class="paper ${S.cart.length?'has':''}"><div class="lg">${I.logo}</div><div class="lines">${S.cart.length?bill.map(line).join(''):'<div class="none">Tap a drink to start the bill</div>'}</div>
       ${S.cart.length?`<div class="ft"><div class="sum"><div><span>Subtotal</span><span>${inr(t.sub,2)}</span></div>${t.disc?`<div><span>Discount</span><span>−${inr(t.disc,2)}</span></div>`:''}${onApp()?`<div><span>GST</span><span>Paid by ${S.otype}</span></div>`:Number(S.cfg.gstRate)?`<div><span>GST ${S.cfg.gstRate}%${S.cfg.gstInclusive?' (included)':''}</span><span>${inr(t.tax,2)}</span></div>`:''}${t.roundOff?`<div class="ro"><span>Round off</span><span>${t.roundOff<0?'−':''}${inr(Math.abs(t.roundOff),2)}</span></div>`:''}<div class="gt"><span>Total</span><span>${inr(t.total)}</span></div></div><div class="pf">${onApp()?`<b>${S.otype}</b>`:''}<button data-act="park">Park</button><button data-act="clear">Clear</button></div></div>`:''}</div>
     <div class="gap"></div>${S.cart.length?`<button class="co" data-act="checkout"><span>Checkout</span><span class="num">${inr(t.total)}</span></button>`:''}</div>`;
-  const pad_ = !active.length ? `<div class="keys"><div class="empty"><b>No drinks yet</b><span>${S.admin?'Add what you sell, with prices, and it shows up here.':'Ask the owner to add the menu.'}</span>${S.admin?`<button class="btn primary" data-act="prodnew">${I.plus}Add first drink</button>`:''}</div></div>`
+  const pad_ = !active.length ? `<div class="keys"><div class="empty"><b>No drinks yet</b><span>${S.owner?'Add what you sell, with prices, and it shows up here.':'Ask the owner to add the menu.'}</span>${S.owner?`<button class="btn primary" data-act="prodnew">${I.plus}Add first drink</button>`:''}</div></div>`
     : wide.matches ? `<div class="keys">${cats.map(c=>`<h2>${esc(c)}</h2>${keys(c)}`).join('')}</div>`
     : `<div class="keys"><div class="kt">${cats.map(c=>`<button data-act="cat" data-v="${esc(c)}" aria-pressed="${S.cat===c}">${esc(short(c))}</button>`).join('')}</div>${keys(S.cat)}</div>`;
   return strip()+slot+pad_;
@@ -900,7 +900,7 @@ function vStaff(){
   if(!S.staff){ S.staff=[]; ARCHIVE.staff({op:'list'}).then(l=>{S.staff=l;render();}).catch(()=>{S.staff=null;S.setPane=null;render();toast('Could not load staff. Try again.');}); }
   return `<div class="page-head"><div><button class="btn sm ghost" data-act="setpane" data-v="" style="padding-left:0">‹ Settings</button><h1 class="h-page">Staff</h1><div class="sub">Only people listed here can sign in.</div></div><button class="btn primary" data-act="staffnew">${I.plus}Add person</button></div>
   <div class="settings-list">${S.staff.map(p=>`<button class="set-item" data-act="staffopen" data-id="${esc(p.id)}"><span class="ic" style="border-radius:50%;background:${p.active?'#000':'#e4e4e4'};color:${p.active?'#fff':'#555'};font-weight:700">${esc(p.name.trim()[0].toUpperCase())}</span><span style="flex:1;overflow-wrap:anywhere"><b>${esc(p.name)}${p.id===S.me.id?' (you)':''}</b><span>${p.title?esc(p.title)+' · ':''}${p.role==='superadmin'?'Superadmin':'Manager'}${p.active?'':' · turned off'} · ${esc(p.email)}</span></span>›</button>`).join('')||'<div class="empty">Loading…</div>'}</div>
-  <div class="panel" style="margin-top:20px;color:var(--muted)"><b style="color:var(--fg)">What each can do</b><p style="margin:8px 0 0">Managers take orders, cancel the day’s bills, give discounts up to your limit, change the menu and prices, and handle stock and reports. The Superadmin can also change staff, store details and GST, and download backups.</p></div>`;
+  <div class="panel" style="margin-top:20px;color:var(--muted)"><b style="color:var(--fg)">What each can do</b><p style="margin:8px 0 0">Managers take orders, cancel the day’s bills, give discounts up to your limit, hide drinks that run out, and handle stock and reports. The Superadmin can also change the menu and prices, staff, store details and GST, and download backups.</p></div>`;
 }
 function vStaffForm(m){
   const p = m.id && S.staff.find(x=>x.id===m.id);
@@ -972,10 +972,10 @@ function vSettings(){
 }
 function vProducts(){
   const cats = [...new Set(S.products.map(p=>p.category||'General'))];
-  return `<div class="page-head"><div><button class="btn sm ghost" data-act="setpane" data-v="" style="padding-left:0">‹ Settings</button><h1 class="h-page">Menu</h1><div class="sub">${S.products.length} products in ${cats.length} categor${cats.length===1?'y':'ies'}</div></div>${S.admin?`<button class="btn primary" data-act="prodnew">${I.plus}Add drink</button>`:''}</div>
-  ${S.products.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th>Category</th><th class="r">Price</th><th>Status</th><th></th></tr></thead><tbody>
-    ${S.products.map(p=>`<tr><td><b>${esc(p.name)}</b>${p.desc?`<div style="font-size:12px;color:var(--muted)">${esc(p.desc)}</div>`:''}</td><td>${esc(p.category||'General')}</td><td class="r num">${openPrice(p)?'As per selection':inr(p.price,p.price%1?2:0)}</td><td>${p.active===false?'<span class="pill">Hidden</span>':'<span class="pill ok">On menu</span>'}</td><td class="r">${S.admin?`<button class="btn sm" data-act="prodedit" data-id="${p.id}">Edit</button>`:''}</td></tr>`).join('')}
-  </tbody></table></div>`:`<div class="card empty"><b>No drinks yet</b><span>Add each product with its category and selling price.</span>${S.admin?`<button class="btn primary" data-act="prodnew">${I.plus}Add first drink</button>`:''}</div>`}`;
+  return `<div class="page-head"><div><button class="btn sm ghost" data-act="setpane" data-v="" style="padding-left:0">‹ Settings</button><h1 class="h-page">Menu</h1><div class="sub">${S.products.length} products in ${cats.length} categor${cats.length===1?'y':'ies'}${S.owner?'':'. Hide a drink when it runs out. Only the Superadmin can change drinks and prices.'}</div></div>${S.owner?`<button class="btn primary" data-act="prodnew">${I.plus}Add drink</button>`:''}</div>
+  ${S.products.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th>${S.owner?'<th>Category</th>':''}<th class="r">Price</th>${S.owner?'<th>Status</th>':''}<th></th></tr></thead><tbody>
+    ${S.products.map(p=>`<tr><td><b>${esc(p.name)}</b>${!S.owner&&p.active===false?' <span class="pill">Hidden</span>':''}${p.desc?`<div style="font-size:12px;color:var(--muted)">${esc(p.desc)}</div>`:''}</td>${S.owner?`<td>${esc(p.category||'General')}</td>`:''}<td class="r num">${openPrice(p)?'As per selection':inr(p.price,p.price%1?2:0)}</td>${S.owner?`<td>${p.active===false?'<span class="pill">Hidden</span>':'<span class="pill ok">On menu</span>'}</td>`:''}<td class="r">${S.owner?`<button class="btn sm" data-act="prodedit" data-id="${p.id}">Edit</button>`:`<button class="btn sm" data-act="prodhide" data-id="${esc(p.id)}">${p.active===false?'Show':'Hide'}</button>`}</td></tr>`).join('')}
+  </tbody></table></div>`:`<div class="card empty"><b>No drinks yet</b><span>Add each product with its category and selling price.</span>${S.owner?`<button class="btn primary" data-act="prodnew">${I.plus}Add first drink</button>`:''}</div>`}`;
 }
 
 /* ================= modals ================= */
@@ -995,7 +995,7 @@ function renderModal(){
     h = m.pw ? `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><div><button class="btn sm ghost" data-act="account" style="padding-left:0">‹ Account</button><h3 id="mh">Change password</h3></div>${x}</div>
       <form data-form="mypass" class="m-body"><input type="text" name="u" autocomplete="username" value="${esc(me.email||'')}" hidden><div class="field"><label for="mp-old">Current password</label><input class="inp" id="mp-old" name="current" type="password" autocomplete="current-password" required></div><div class="field"><label for="mp-new">New password (10 or more characters)</label><input class="inp" id="mp-new" name="password" type="password" minlength="10" autocomplete="new-password" required></div><button class="btn primary" type="submit" style="min-height:52px">Change password</button></form></div>`
     : `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><h3 id="mh">Account</h3>${x}</div><div class="m-body" style="align-items:center;text-align:center;padding-block:28px 22px"><div class="bigav">${esc((me.name||'A').trim()[0].toUpperCase())}</div><div><b style="font-size:24px;line-height:1.2">${esc(me.name||'You')}</b><div style="font-size:16px;margin-top:4px">${esc(me.title||who)}</div><div style="font-size:14px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere">${esc(me.email||'')}</div></div>
-      <div class="me-facts"><div><span>With archive.</span><b>${me.joined?tenure(me.joined):'Not added yet'}</b>${me.joined?`<small>since ${dfmt(me.joined+'T00:00')}</small>`:`<small>${me.role==='superadmin'?'Add it in Settings, Staff':'Ask the owner to add your joining date'}</small>`}</div><div><span>Access</span><b>${who}</b><small>${me.role==='superadmin'?'Full control':'Orders, menu, stock, reports'}</small></div></div></div>
+      <div class="me-facts"><div><span>With archive.</span><b>${me.joined?tenure(me.joined):'Not added yet'}</b>${me.joined?`<small>since ${dfmt(me.joined+'T00:00')}</small>`:`<small>${me.role==='superadmin'?'Add it in Settings, Staff':'Ask the owner to add your joining date'}</small>`}</div><div><span>Access</span><b>${who}</b><small>${me.role==='superadmin'?'Full control':'Orders, stock, reports'}</small></div></div></div>
       <div class="m-foot" style="flex-direction:column"><button class="btn" data-act="pwopen" style="min-height:52px">Change password</button><button class="btn primary" data-act="signout" style="min-height:52px">Sign out</button><a href="privacy.html" style="color:inherit;text-align:center;padding:12px">Privacy policy</a></div></div>`;
   }
   if(m.kind==='pick'){
@@ -1176,7 +1176,7 @@ function receiptFile(o){
 }
 
 /* these save something, so a second tap waits for the first to finish */
-const ONCE = new Set(['purrecv','purpay','park','made','unmade','cancelyes','pettycancel','advcancel','slipcancel','prodelyes','matdelyes','staffrole','staffactive','charge']); let saving=false;
+const ONCE = new Set(['purrecv','purpay','park','made','unmade','cancelyes','pettycancel','advcancel','slipcancel','prodelyes','matdelyes','staffrole','staffactive','prodhide','charge']); let saving=false;
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if(!el) return;
   if(!ONCE.has(el.dataset.act)) return act(el);
@@ -1241,8 +1241,9 @@ async function act(el){
     case 'prauto': PR.set({auto:!!v}); render(); break;
     case 'prslip': PR.set({slip:!!v}); render(); break;
     case 'setpane': S.setPane=v||null; render(); break;
-    case 'prodnew': if(!S.admin){toast('Only managers can add products');break;} openModal({kind:'product'}); break;
-    case 'prodedit': openModal({kind:'product', id}); break;
+    case 'prodhide': { const p=S.products.find(x=>x.id===id); if(p){ const {id:_,...body}=p; await save('products/'+id,{...body,active:p.active===false},p.active===false?`${p.name} is back on the menu`:`${p.name} is hidden`); } break; }
+    case 'prodnew': if(!S.owner){toast('Only the Superadmin can change the menu and prices');break;} openModal({kind:'product'}); break;
+    case 'prodedit': if(!S.owner) break; openModal({kind:'product', id}); break;
     case 'delask': m.confirmDel=true; renderModal(); break;
     case 'delno': m.confirmDel=false; renderModal(); break;
     case 'prodelyes': if(await del('products/'+m.id,'Product deleted')) closeModal(); break;

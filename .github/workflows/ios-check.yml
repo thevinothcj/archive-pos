@@ -1,0 +1,31 @@
+# Compiles the iPad and iPhone app, opens it on simulators and saves what it shows to the ios-check branch
+name: iOS app check
+on: { push: { branches: [ios-app], paths: ['ios/**', '.github/workflows/ios-check.yml'] }, workflow_dispatch: {} }
+permissions: { contents: write }
+concurrency: { group: ios-check, cancel-in-progress: true }
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          mkdir -p out; xcodebuild -version | tee out/log.txt
+          set -o pipefail
+          xcodebuild -project ios/Archive.xcodeproj -scheme Archive -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|warning:|BUILD" | tee -a out/log.txt
+          xcodebuild -project ios/Archive.xcodeproj -scheme Archive -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dd2 CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|warning:|BUILD" | tee -a out/log.txt
+      - name: Open on simulators
+        run: |
+          APP=dd/Build/Products/Debug-iphonesimulator/Archive.app
+          plutil -p $APP/Info.plist >> out/log.txt
+          for kind in "iPad" "iPhone"; do
+            ID=$(xcrun simctl list devices available | grep "$kind" | head -1 | grep -oE '[0-9A-F-]{36}')
+            xcrun simctl bootstatus $ID -b >/dev/null; xcrun simctl install $ID $APP; xcrun simctl launch $ID com.thevinothcj.archivepos | tee -a out/log.txt
+            sleep 25; xcrun simctl io $ID screenshot out/$kind.png; xcrun simctl shutdown $ID
+          done
+      - name: Save results
+        if: always()
+        run: |
+          cp -r out /tmp/out; git config user.name "Claude"; git config user.email noreply@anthropic.com
+          git checkout -q --orphan ios-check; git rm -rfq . ; git clean -fdxq; cp /tmp/out/* .; git add -A; git commit -qm "Result of $GITHUB_SHA"; git push -qf origin ios-check

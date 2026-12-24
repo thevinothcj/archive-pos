@@ -19,7 +19,7 @@ On the iPad or iPhone, open that link in Safari and tap **Share > Add to Home Sc
 - **Back up daily:** Settings > Backup > Download backup. Restore it from the same place.
 - **No logins.** Anyone holding the device can edit prices and cancel bills. Anyone with the link can open the app, but they see an empty copy, never your bills.
 - Never upload a backup file here: it holds customer names and phone numbers.
-- Set the GST rate, GSTIN, FSSAI number and address in Settings.
+- GST is set to 5%, added on top of menu prices at checkout. Change the rate, and add the GSTIN, FSSAI number and address, in Settings.
 
 ## Files
 

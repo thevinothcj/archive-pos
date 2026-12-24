@@ -17,6 +17,7 @@ create table if not exists tries(key text primary key, n int not null, since tim
 create table if not exists docs(path text primary key, data jsonb, rev bigint not null, gone boolean not null default false);
 create index if not exists docs_rev on docs(rev);
 create index if not exists docs_orders_at on docs((data->>'at'),path) where path like 'orders/%';
+create index if not exists docs_orders_bill on docs((data->>'bill')) where path like 'orders/%';
 create table if not exists counters(k text primary key, v bigint not null);
 insert into counters values('rev',0) on conflict do nothing;`;
 let ready;
@@ -67,24 +68,48 @@ const COLD_ONLY = p => p.temp === 'cold', KEEP = /^(products|parked|materials|pu
 /* payroll: only the Superadmin can read or write it */
 const PRIVATE = ['emp', 'adv', 'pay'];
 
+/* Bills taken without internet. Each device has its own letters, so its numbers (A001, A002) can never be another device's.
+   The customer has already paid and left with the bill, so it is kept as printed. Anything that no longer matches the menu or the owner's settings is marked for the owner to check. */
+const letters = n => { let s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+const lettersNo = s => [...s].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
+function readOffline(x) {
+  const m = /^[A-Za-z0-9]{0,20}-\d{6}-([A-Z]{1,3})(\d{2,6})$/.exec(typeof x?.bill === 'string' ? x.bill : ''), t = Date.parse(x?.at), pct = (v, max) => { if (typeof v !== 'number' || !(v >= 0 && v <= max)) throw new Stop(400, 'bad_order'); return v; };
+  if (!m || Number.isNaN(t) || t < Date.now() - 60 * 864e5) throw new Stop(400, 'bad_order');
+  return { bill: x.bill, code: m[1], no: m[1] + m[2], at: new Date(Math.min(t, Date.now())), made: !!x.made, by: String(x.by || ''), cfg: { gstRate: pct(x.gstRate, 50), gstInclusive: !!x.gstInclusive, debitPct: pct(x.debitPct, 10), creditPct: pct(x.creditPct, 10), cardBy: x.cardBy === 'shop' ? 'shop' : 'customer' } };
+}
+
 /* the server works out every price, tax and bill number itself */
 async function charge(pool, me, b) {
+  const off = b.offline ? readOffline(b.offline) : null, check = new Set();
   const o = b.order || {}, path = 'orders/' + b.id, items = Array.isArray(o.items) ? o.items : [];
   if (!/^orders\/[\w-]{8,60}$/.test(path) || !items.length || items.length > 100 || items.some(i => !i || typeof i !== 'object') || (!APPS.includes(o.type) && !String(o.tender || '').trim())) throw new Stop(400, 'bad_order');
   return tx(pool, async q => {
     await q("select v from counters where k='rev' for update");
-    const [seen] = await q('select data from docs where path=$1', [path]); if (seen) return seen.data;
+    const [seen] = await q('select data from docs where path=$1', [path]);
+    if (seen) { // it did reach us before the internet dropped: keep that one, and note the number the customer holds
+      if (!off || seen.data.bill === off.bill || seen.data.printedAs) return seen.data;
+      const next = { ...seen.data, printedAs: off.bill, made: seen.data.made || off.made }; await putDoc(q, path, next); return next;
+    }
     const [c] = await q("select data from docs where path='config/store' and not gone"), cfg = { ...DEFAULTS, ...(c?.data || {}) };
+    if (off) {
+      if (APPS.includes(o.type)) throw new Stop(400, 'bad_order');
+      const [d] = await q("select v from counters where k='device'"); if (lettersNo(off.code) > Number(d?.v || 0)) throw new Stop(400, 'bad_order');
+      if ((await q("select 1 from docs where path like 'orders/%' and data->>'bill'=$1", [off.bill])).length) throw new Stop(409, 'bill_used');
+      for (const k of Object.keys(off.cfg)) if (off.cfg[k] !== (k === 'cardBy' ? (cfg[k] === 'shop' ? 'shop' : 'customer') : k === 'gstInclusive' ? !!cfg[k] : Number(cfg[k]) || 0)) check.add(k === 'gstRate' || k === 'gstInclusive' ? 'GST' : 'card charge');
+      Object.assign(cfg, off.cfg);
+    }
     const app = APPS.includes(o.type), up = app ? 1 + (Number(cfg.onlineUp) || 0) / 100 : 1, ref = app ? String(o.ref || '').trim().toUpperCase().slice(0, 40) : '';
     if (app && !/^[A-Z0-9][A-Z0-9-]{2,}$/.test(ref)) throw new Stop(400, 'need_ref');
     const rows = await q("select path,data from docs where path = any($1) and not gone", [items.map(i => 'products/' + i.pid)]), menu = Object.fromEntries(rows.map(r => [r.path.slice(9), r.data]));
     const base = [], lines = items.map(i => {
       const p = Object.hasOwn(menu, i.pid) ? menu[i.pid] : null, qty = Number(i.qty), note = String(i.note || '').slice(0, 200), bean = String(i.bean || '').trim().slice(0, 60);
-      if (!p || p.active === false) throw new Stop(409, 'not_on_menu', { name: String(i.name || 'A drink').slice(0, 80) });
+      if (!off && (!p || p.active === false)) throw new Stop(409, 'not_on_menu', { name: String(i.name || 'A drink').slice(0, 80) });
       if (!Number.isInteger(qty) || qty < 1 || qty > 200) throw new Stop(400, 'bad_order');
+      if (off && !p) { const rate = r2(Number(i.rate)); if (!(rate >= 0 && rate < 100000)) throw new Stop(400, 'bad_order'); check.add('menu'); base.push(rate); return { pid: String(i.pid).slice(0, 80), name: String(i.name || 'A drink').slice(0, 160), qty, rate, note, bean }; }
       let rate = p.price, name = p.name;
       if (rate === null || rate === undefined || rate === '') { rate = r2(Number(i.rate)); if (!bean || !(rate > 0 && rate < 100000)) throw new Stop(400, 'bad_order'); name = `${p.name}: ${bean}`; }
       else if (p.coldPrice != null && p.temp !== 'hot' && !COLD_ONLY(p) && note.split(', ').includes('Cold')) rate = p.coldPrice;
+      if (off && r2(Number(i.rate)) !== Number(rate)) { rate = r2(Number(i.rate)); if (!(rate >= 0 && rate < 100000)) throw new Stop(400, 'bad_order'); check.add('price'); }
       base.push(Number(rate));
       return { pid: String(i.pid), name, qty, rate: app ? Math.round(rate * up) : Number(rate), note, bean };
     });
@@ -92,16 +117,19 @@ async function charge(pool, me, b) {
     const tax = cfg.gstInclusive ? (g ? r2(net - net / (1 + g)) : 0) : r2(net * g), gross = cfg.gstInclusive ? net : net + tax;
     const card = !app && Object.hasOwn(CARDS, o.tender), cardPct = card ? Number(cfg[CARDS[o.tender]]) || 0 : 0, onBill = card && cfg.cardBy !== 'shop', fee = r2((cfg.gstInclusive ? net - tax : net) * cardPct / 100), extra = onBill ? fee : 0, total = Math.round(gross + extra);
     /* a manager can only discount up to the owner's limit */
-    if (me.role !== 'superadmin' && disc > r2(sub * (Number(cfg.maxDisc) || 0) / 100)) throw new Stop(403, 'disc_limit', { max: Number(cfg.maxDisc) || 0 });
-    if (total !== Number(o.total)) throw new Stop(409, 'price_changed', { rates: base });
-    if (!app && o.tender === 'Cash' && Number(o.cashReceived) > 0 && Number(o.cashReceived) < total) throw new Stop(400, 'cash_short');
-    const now = new Date(), day = new Date(now.getTime() + 330 * 60000).toISOString().slice(0, 10);
+    const over = me.role !== 'superadmin' && disc > r2(sub * (Number(cfg.maxDisc) || 0) / 100); if (over && off) check.add('discount');
+    else if (over) throw new Stop(403, 'disc_limit', { max: Number(cfg.maxDisc) || 0 });
+    if (off && total !== Number(o.total)) check.add('total');
+    else if (total !== Number(o.total)) throw new Stop(409, 'price_changed', { rates: base });
+    if (!off && !app && o.tender === 'Cash' && Number(o.cashReceived) > 0 && Number(o.cashReceived) < total) throw new Stop(400, 'cash_short');
+    const now = off ? off.at : new Date(), day = new Date(now.getTime() + 330 * 60000).toISOString().slice(0, 10);
     if (app && (await q("select 1 from docs where path like 'orders/%' and data->>'day'=$1 and data->>'type'=$2 and data->>'ref'=$3 and data->>'status'<>'cancelled'", [day, o.type, ref])).length) throw new Stop(409, 'ref_used');
-    const [n] = await q('insert into counters values($1,1) on conflict(k) do update set v=counters.v+1 returning v', ['bill:' + day]);
-    const no = Number(n.v), cash = !app && o.tender === 'Cash' && Number(o.cashReceived) > 0 ? r2(Number(o.cashReceived)) : null, txt = (v, l) => String(v || '').trim().slice(0, l);
-    const order = { bill: `${String(cfg.prefix || 'ARC').replace(/[^A-Za-z0-9]/g, '')}-${day.slice(2).replace(/-/g, '')}-${String(no).padStart(4, '0')}`, no, at: now.toISOString(), day, type: txt(o.type, 30), tender: app ? o.type : txt(o.tender, 30), ...(app && { ref }),
+    const [n] = off ? [{ v: 0 }] : await q('insert into counters values($1,1) on conflict(k) do update set v=counters.v+1 returning v', ['bill:' + day]);
+    const [taker] = off ? await q('select id from staff where id=$1', [off.by]) : [];
+    const no = off ? off.no : Number(n.v), cash = !app && o.tender === 'Cash' && Number(o.cashReceived) > 0 ? r2(Number(o.cashReceived)) : null, txt = (v, l) => String(v || '').trim().slice(0, l);
+    const order = { bill: off ? off.bill : `${String(cfg.prefix || 'ARC').replace(/[^A-Za-z0-9]/g, '')}-${day.slice(2).replace(/-/g, '')}-${String(no).padStart(4, '0')}`, no, at: now.toISOString(), day, type: txt(o.type, 30), tender: app ? o.type : txt(o.tender, 30), ...(app && { ref }),
       customer: { name: txt(o.customer?.name, 60), phone: txt(o.customer?.phone, 20) }, items: lines, subtotal: sub, discount: disc, tax, gstRate: pct, gstInclusive: !app && !!cfg.gstInclusive, roundOff: r2(total - gross - extra), total, ...(card && { cardPct, cardFee: fee, cardOnBill: onBill }),
-      cashReceived: cash, change: cash > total ? r2(cash - total) : 0, deposit: 0, made: false, by: me.id, status: 'paid' };
+      cashReceived: cash, change: cash > total ? r2(cash - total) : 0, deposit: 0, made: !!off?.made, by: taker?.id || me.id, status: 'paid', ...(off && { offline: true, savedAt: new Date().toISOString(), ...(taker && taker.id !== me.id && { savedBy: me.id }), ...(check.size && { check: [...check] }) }) };
     await putDoc(q, path, order); return order;
   });
 }
@@ -274,6 +302,7 @@ async function route(pool, b, ctx) {
     const rows = await q(`select path,data from docs where path like 'orders/%' and (data->>'at',path)<($1,$2) order by data->>'at' desc, path desc limit ${PAGE}`, [at, path]), l = rows.at(-1);
     return { body: { docs: rows.map(r => [r.path, r.data]), older: rows.length === PAGE ? [l.data.at, l.path] : null } };
   }
+  if (b.do === 'device') return { body: { code: letters(Number((await q("insert into counters values('device',1) on conflict(k) do update set v=counters.v+1 returning v"))[0].v)) } };
   if (b.do === 'charge') return { body: { doc: await charge(pool, me, b) } };
   if (b.do === 'put') return { body: { doc: await put(pool, me, b) } };
   if (b.do === 'del') {

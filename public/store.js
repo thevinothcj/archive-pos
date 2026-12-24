@@ -21,7 +21,7 @@ function sync(){
   if(busy){ again=true; return busy; }
   return busy=(async()=>{ try{ let more; do{ again=false;
       const j=await call({do:'sync',since:rev}); if(me && (j.me.id!==me.id || j.me.role!==me.role)){ location.reload(); return; }
-      me=j.me; people=j.people; rev=j.rev; more=j.more; const hit=[]; for(const [p,d] of j.docs){ docs[p]=d; hit.push(p); } for(const p of j.gone){ if(p in docs){ delete docs[p]; hit.push(p); } } if(hit.length) tell(hit);
+      me=j.me; people=j.people; rev=j.rev; more=j.more; const hit=[]; for(const [p,d] of j.docs){ docs[p]=d; hit.push(p); } for(const p of j.gone){ if(p in docs){ delete docs[p]; hit.push(p); } } if(hit.length){ awake=Date.now(); tell(hit); }
     } while(more||again); } finally{ busy=null; } })();
 }
 const quiet = () => sync().catch(()=>{});
@@ -73,7 +73,9 @@ function gate(first){
     try{ await call({do:first?'setup':'login',...Object.fromEntries(new FormData(f))}); if(me){ location.reload(); return; } await enter(); }
     catch(x){ er.textContent=x.code==='offline'?'No connection. Try again.':say(x); b.disabled=false; } });
 }
-async function enter(){ await sync(); gateEl?.remove(); gateEl=null; open_(); setInterval(()=>{ if(!document.hidden && !gateEl) quiet(); },4000); }
+async function enter(){ await sync(); gateEl?.remove(); gateEl=null; open_(); setInterval(()=>{ if(!document.hidden && !gateEl && Date.now()-awake<3600e3) quiet(); },4000); }
+/* a screen nobody has touched, and that has had no new orders, for an hour stops asking, so the database can sleep */
+let awake=Date.now(); addEventListener('pointerdown',()=>{ const slept=Date.now()-awake>3600e3; awake=Date.now(); if(slept && me && !gateEl) quiet(); },true);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden && me && !gateEl) quiet(); });
 addEventListener('DOMContentLoaded',async function begin(){
   try{ const w=await call({do:'who'}); if(w.me) await enter(); else gate(w.setup); }

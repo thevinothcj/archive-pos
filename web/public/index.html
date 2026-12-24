@@ -171,7 +171,7 @@ textarea.inp{resize:vertical;min-height:64px}
 .qty-big{display:flex;align-items:center;justify-content:center;gap:24px}
 .qty-big button{width:52px;height:52px;border-radius:14px;font-size:24px;border:1px solid var(--line)}
 .qty-big button.plus{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
-.qty-big span{font-family:var(--f-mono);font-size:30px;min-width:40px;text-align:center}
+.qty-big button:disabled{opacity:.35}.qty-big span{font-family:var(--f-mono);font-size:30px;min-width:40px;text-align:center}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 
 /* receipt */
@@ -1011,12 +1011,17 @@ function renderModal(){
       <div class="me-facts"><div><span>With archive.</span><b>${me.joined?tenure(me.joined):'Not added yet'}</b>${me.joined?`<small>since ${dfmt(me.joined+'T00:00')}</small>`:`<small>${me.role==='superadmin'?'Add it in Settings, Staff':'Ask the owner to add your joining date'}</small>`}</div><div><span>Access</span><b>${who}</b><small>${me.role==='superadmin'?'Full control':'Orders, stock, reports'}</small></div></div></div>
       <div class="m-foot" style="flex-direction:column"><button class="btn" data-act="pwopen" style="min-height:52px">Change password</button><button class="btn primary" data-act="signout" style="min-height:52px">Sign out</button><a href="privacy.html" style="color:inherit;text-align:center;padding:12px">Privacy policy</a></div></div>`;
   }
-  if(m.kind==='pick'){
+  if(m.kind==='pick'){ /* nothing is on the bill until Add is pressed */
     const p = S.products.find(x=>x.id===m.id); if(!p){ closeModal(); return; }
-    h = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><div><h3 id="mh">${esc(p.name)}</h3>${p.desc?`<p>${esc(p.desc)}</p>`:''}</div><button class="x" data-act="mclose" aria-label="Close">${I.x}</button></div>
-      <div class="m-body">${openPrice(p)?`<div class="form-grid"><div class="field"><label for="m-bean">Bean</label><input class="inp" id="m-bean" placeholder="Which bean today" autocomplete="off" data-autofocus></div><div class="field"><label for="m-price">Price (₹)</label><input class="inp num" id="m-price" inputmode="decimal" autocomplete="off"></div></div>${beans(p.id).length?`<div class="mods">${beans(p.id).map((b,i)=>`<button class="chip" data-act="bean" data-v="${i}">${esc(b.bean)} · ${inr(b.rate)}</button>`).join('')}</div>`:''}`:''}<div class="eyebrow">How they want it</div><div class="mods">${modsFor(p).map(x=>`<button class="chip" data-act="mod" data-v="${x}" aria-pressed="${(m.mods||[]).includes(x)}">${x}</button>`).join('')}</div><div class="eyebrow">Quantity</div><div class="qty-big"><button data-act="mq" data-v="-1" aria-label="Less">−</button><span>${m.qty}</span><button class="plus" data-act="mq" data-v="1" aria-label="More">+</button></div>
-      <div class="eyebrow">Item note</div><textarea class="inp" id="m-note" placeholder="e.g. allergy, extra shot, milk choice">${esc(m.note||'')}</textarea></div>
-      <div class="m-body" style="border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--surface);padding-block:12px"><button class="btn primary" style="padding:14px;font-size:16px" data-act="addcart" ${openPrice(p)?"":"data-autofocus"}>Add to bill${openPrice(p)?"":" · "+inr(p.price*m.qty)}</button></div></div>`;
+    const open_ = openPrice(p), all = modsFor(p), hc = served(p)==='both'?all.filter(x=>x==='Hot'||x==='Cold'):[], more = all.filter(x=>!hc.includes(x)), has = m.mods||[], up = onApp()?1+(Number(S.cfg.onlineUp)||0)/100:1;
+    const each = c => Math.round(rateFor(p,c)*up*100)/100, one = up>1?Math.round(rateFor(p,has.includes('Cold'))*up):each(has.includes('Cold')), chip = x=>`<button class="chip" data-act="mod" data-v="${x}" aria-pressed="${has.includes(x)}">${x}</button>`;
+    h = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><div><h3 id="mh">${esc(p.name)}</h3>${p.desc?`<p>${esc(p.desc)}</p>`:''}</div><button class="x" data-act="mclose" aria-label="Close without adding">${I.x}</button></div>
+      <div class="m-body">${open_?`<div class="form-grid"><div class="field"><label for="m-bean">Bean</label><input class="inp" id="m-bean" placeholder="Which bean today" autocomplete="off" data-autofocus></div><div class="field"><label for="m-price">Price (₹)</label><input class="inp num" id="m-price" inputmode="decimal" autocomplete="off"></div></div>${beans(p.id).length?`<div class="mods">${beans(p.id).map((b,i)=>`<button class="chip" data-act="bean" data-v="${i}">${esc(b.bean)} · ${inr(b.rate)}</button>`).join('')}</div>`:''}`:''}
+      ${hc.length?`<div class="eyebrow">Hot or cold</div><div class="seg big" role="group" aria-label="Hot or cold">${hc.map(x=>`<button data-act="mod" data-v="${x}" aria-pressed="${has.includes(x)}">${x}${!open_&&hasCold(p)?` · ${inr(rateFor(p,x==='Cold'))}`:''}</button>`).join('')}</div>`:''}
+      ${more.length?`<div class="eyebrow">How they want it</div><div class="mods">${more.map(chip).join('')}</div>`:''}
+      <div class="eyebrow">Quantity</div><div class="qty-big"><button data-act="mq" data-v="-1" aria-label="Less" ${m.qty<2?'disabled':''}>−</button><span aria-live="polite">${m.qty}</span><button class="plus" data-act="mq" data-v="1" aria-label="More">+</button></div>
+      <div class="field"><label for="m-note">Note</label><input class="inp" id="m-note" placeholder="e.g. allergy, extra shot, oat milk" value="${esc(m.note||'')}" autocomplete="off"></div></div>
+      <div class="m-body" style="border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--surface);padding-block:12px"><button class="btn primary" style="min-height:58px;font-size:18px" data-act="addcart" ${open_?'':'data-autofocus'}>Add to bill${open_?'':' · '+inr(one*m.qty)}</button></div></div>`;
   }
   if(m.kind==='receipt'){
     const o = S.orders.find(x=>x.id===m.id) || m.order; if(!o){ closeModal(); return; }
@@ -1084,8 +1089,6 @@ function renderModal(){
   if(m.kind==='petty') h = vPettyModal(m);
   if(['emp','adv','advview','slip','payrun'].includes(m.kind)){ h = S.owner?vPayModal(m):''; if(!h){ closeModal(); return; } }
   if(m.kind==='checkout'){ if(!S.cart.length){ closeModal(); return; } h = vCheckout(); }
-  if(m.kind==='temp'){ const p=S.products.find(x=>x.id===m.id); if(!p){ closeModal(); return; }
-    h = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><h3 id="mh">${esc(p.name)}</h3><button class="x" data-act="mclose" aria-label="Close">${I.x}</button></div><div class="m-body"><div class="hc"><button data-act="temp" data-v="Hot" data-autofocus><svg viewBox="0 0 24 24"><path d="M7 20c-3-3 2.500-5 0-8.500S9 6 7 3M12.500 20c-3-3 2.500-5 0-8.500s2-5.500 0-8.500M18 20c-3-3 2.500-5 0-8.500S20 6 18 3"/></svg><b>Hot</b><span>${inr(rateFor(p,false))}</span></button><button data-act="temp" data-v="Cold"><svg viewBox="0 0 24 24"><path d="M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M9 3.500l3 3 3-3M9 20.500l3-3 3 3M3.500 11l4-1.300L6.700 5.500M20.500 13l-4 1.300.8 4.200M20.500 11l-4-1.300.8-4.200M3.500 13l4 1.300-.8 4.200"/></svg><b>Cold</b><span>${inr(rateFor(p,true))}</span></button></div></div></div>`; }
   if(m.kind==='staff') h = vStaffForm(m);
   if(m.kind==='line'){ if(!S.cart[m.ix]){ closeModal(); return; } h = vLine(m); }
   const fid = L.contains(document.activeElement) ? document.activeElement.id : '', sel = fid ? document.activeElement.selectionStart : null, top = $('#layer .modal')?.scrollTop||0;
@@ -1215,7 +1218,8 @@ async function act(el){
     case 'made': case 'unmade': { const o=S.orders.find(x=>x.id===id); if(o){ const {id:_,...body}=o; el.disabled=true; if(await save('orders/'+id,{...body,made:a==='made'},a==='made'?`${o.customer?.name||'#'+pad(o.no,4)} is ready`:'Back in the queue')){ if(a==='unmade') closeModal(); } else el.disabled=false; } break; }
     case 'mq': m.last=null; m.qty=Math.max(1,m.qty+Number(v)); m.note=$('#m-note')?.value||''; renderModal(); break;
     case 'addcart': { const p=S.products.find(x=>x.id===m.id); const note=[...(m.mods||[]),($('#m-note')?.value||'').trim()].filter(Boolean).join(', ');
-      let rate=Number(p.price), name=p.name, bean='';
+      if(served(p)==='both' && !(m.mods||[]).some(x=>x==='Hot'||x==='Cold'||x==='Extra hot')){ toast('Choose hot or cold'); break; }
+      let rate=rateFor(p,served(p)==='both'&&(m.mods||[]).includes('Cold')), name=p.name, bean='';
       if(openPrice(p)){ bean=$('#m-bean').value.trim(); rate=Number($('#m-price').value.replace(/[^0-9.]/g,'')); if(!bean){toast('Enter the bean');$('#m-bean').focus();break;} if(!(rate>0)){toast('Enter the price');$('#m-price').focus();break;} name=`${p.name}: ${bean}`; }
       const ex=S.cart.find(i=>i.pid===p.id && i.name===name && i.rate===rate && (i.note||'')===note); if(ex) ex.qty+=m.qty; else { S.cart.push({pid:p.id,name,rate,qty:m.qty,note,bean}); S.fresh=S.cart.length-1; }
       closeModal(); render(); toast(`Added ${m.qty} × ${name}`); break; }
@@ -1230,10 +1234,7 @@ async function act(el){
     case 'prebill': { const c=cartNow(), t=totals(c,S.disc,payBy()); if(!c.length) break;
       printOrder({no:0,bill:'Not paid yet',at:new Date().toISOString(),type:S.otype,tender:'To be paid',ref:'',customer:S.cust,items:c,subtotal:t.sub,discount:t.disc,tax:t.tax,gstRate:Number(S.cfg.gstRate)||0,gstInclusive:!!S.cfg.gstInclusive,roundOff:t.roundOff,total:t.total,cardPct:t.pct,cardFee:t.fee,cardOnBill:t.onBill,status:'open'},'bill'); break; }
     case 'checkout': if(!S.cfg.tenders.includes(S.tender)) S.tender=S.cfg.tenders[0]; openModal({kind:'checkout'}); break;
-    case 'quick': { if(!S.write){toast('View-only access');break;} const p=S.products.find(x=>x.id===id); if(!p) break; if(openPrice(p)){ openModal({kind:'pick', id, qty:1, note:'', mods:served(p)==='both'?['Hot']:[]}); break; }
-      if(served(p)==='both'){ openModal({kind:'temp', id}); break; }
-      putDrink(p,''); render(); break; }
-    case 'temp': { const p=S.products.find(x=>x.id===m.id); S.modal=null; if(p) putDrink(p,v); render(); break; }
+    case 'quick': { if(!S.write){toast('View-only access');break;} const p=S.products.find(x=>x.id===id); if(!p) break; openModal({kind:'pick', id, qty:1, note:'', mods:served(p)==='both'?['Hot']:[]}); break; }
     case 'line': openModal({kind:'line', ix:Number(el.dataset.ix)}); break;
     case 'linemod': { const i=S.cart[m.ix], p=S.products.find(x=>x.id===i.pid), has=flipMod(p,splitNote(i.note)[0],v); i.note=[...has,$('#l-note').value.trim()].filter(Boolean).join(', '); if(p && !openPrice(p) && served(p)==='both' && v!=='Less sweet' && v!=='No sugar') i.rate=rateFor(p,has.includes('Cold')); render(); break; }
     case 'linesplit': { const i=S.cart[m.ix]; i.qty--; S.cart.splice(m.ix+1,0,{...i,qty:1}); m.ix++; render(); break; }

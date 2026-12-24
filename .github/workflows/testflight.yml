@@ -24,12 +24,12 @@ jobs:
           umask 077; BODY=$(printf '%s' "$P8" | sed -E 's/-+(BEGIN|END) PRIVATE KEY-+//g' | tr -cd 'A-Za-z0-9+/=')
           { echo "-----BEGIN PRIVATE KEY-----"; printf '%s' "$BODY" | fold -w 64; echo; echo "-----END PRIVATE KEY-----"; } > "$RUNNER_TEMP/key.p8"
           openssl pkey -in "$RUNNER_TEMP/key.p8" -noout 2>/dev/null || { echo "::error::ASC_KEY_P8 is not a complete key: ${#BODY} characters found, about 200 expected"; exit 1; }
-      - name: Build and sign
+      # Not signed here: that would need a registered test device. The upload step signs it for the App Store instead.
+      - name: Build
         run: |
           xcodebuild archive -project ios/Archive.xcodeproj -scheme Archive -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/a.xcarchive" \
-            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
-      - name: Upload to App Store Connect
+            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO
+      - name: Sign and upload to App Store Connect
         run: |
           cat > "$RUNNER_TEMP/o.plist" <<X
           <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>signingStyle</key><string>automatic</string><key>teamID</key><string>$TEAM</string></dict></plist>

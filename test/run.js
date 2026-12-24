@@ -51,12 +51,13 @@ ok('bad path', (await B({ do: 'put', path: 'staff/x', data: {} })).s === 400);
 await B({ do: 'put', path: 'config/store', data: { gstRate: 0, prefix: 'AR' } }); ok('gst change caught', (await mgr({ do: 'charge', id: 'bill-gggggggg', order: ord([it('Espresso')], 210) })).error === 'price_changed');
 /* card charges */
 const NG = 'config/store'; await B({ do: 'put', path: NG, data: { gstRate: 5, prefix: 'AR' } });
-let k = await mgr({ do: 'charge', id: 'card-aaaaaaaa', order: ord([it('Espresso')], 210, { tender: 'Debit card' }) }); ok('debit: recorded, not billed', k.doc?.total === 210 && k.doc.cardFee === 1.05 && k.doc.cardOnBill === false);
-k = await mgr({ do: 'charge', id: 'card-bbbbbbbb', order: ord([it('Espresso')], 210, { tender: 'Credit card', cardFee: 0 }) }); ok('credit: shop pays by default', k.doc?.total === 210 && k.doc.cardFee === 6.3);
-ok('upi has no charge', !('cardFee' in (await mgr({ do: 'charge', id: 'card-cccccccc', order: ord([it('Espresso')], 210) })).doc));
-await B({ do: 'put', path: NG, data: { gstRate: 5, prefix: 'AR', creditBy: 'customer', debitPct: .5, creditPct: 3 } });
-k = await mgr({ do: 'charge', id: 'card-dddddddd', order: ord([it('Espresso')], 216, { tender: 'Credit card' }) }); ok('credit on the bill when the owner says so', k.doc?.total === 216 && k.doc.cardFee === 6.3 && k.doc.cardOnBill && k.doc.roundOff === -.3);
-ok('debit is never on the bill', (await mgr({ do: 'charge', id: 'card-eeeeeeee', order: ord([it('Espresso')], 210, { tender: 'Debit card' }) })).doc?.total === 210);
+const cd = async (id, total, tender, x = {}) => (await mgr({ do: 'charge', id: 'card-' + id, order: ord([it('Espresso')], total, { tender, ...x }) }));
+let k = await cd('aaaaaaaa', 211, 'Debit card'); ok('debit 0.4% before GST, on the bill', k.doc?.total === 211 && k.doc.cardFee === .8 && k.doc.cardOnBill && k.doc.tax === 10 && k.doc.roundOff === .2);
+k = await cd('bbbbbbbb', 216, 'Credit card', { cardFee: 0 }); ok('credit 3% before GST, on the bill', k.doc?.total === 216 && k.doc.cardFee === 6 && k.doc.roundOff === 0);
+k = await cd('ffffffff', 162, 'Credit card', { discount: 50 }); ok('charge follows the discount', k.doc?.cardFee === 4.5 && k.doc.total === 162);
+ok('charge cannot be skipped', (await cd('gggggggg', 210, 'Credit card')).error === 'price_changed'); ok('upi has no charge', !('cardFee' in (await cd('cccccccc', 210, 'UPI')).doc));
+await B({ do: 'put', path: NG, data: { gstRate: 5, prefix: 'AR', gstInclusive: true } }); k = await cd('dddddddd', 206, 'Credit card'); ok('prices with GST: charge on the part before GST', k.doc?.cardFee === 5.71 && k.doc.total === 206);
+await B({ do: 'put', path: NG, data: { gstRate: 5, prefix: 'AR', cardBy: 'shop' } }); k = await cd('eeeeeeee', 210, 'Debit card'); ok('shop can pay instead', k.doc?.total === 210 && k.doc.cardFee === .8 && !k.doc.cardOnBill);
 ok('bad card setting refused', (await B({ do: 'put', path: NG, data: { gstRate: 5, creditPct: 50 } })).s === 400);
 /* payroll */
 const pr = (p, d, who = B) => who({ do: 'put', path: p, data: d }), T = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), Mo = '2026-01';
@@ -79,7 +80,7 @@ ok('no hashes leak', !JSON.stringify(list).includes('pass'));
 await B({ do: 'staff', op: 'active', id: mid, active: false }); ok('turned off: signed out at once', (await mgr({ do: 'sync' })).s === 401); ok('turned off: cannot sign in', (await mgr({ do: 'login', email: 'meena@example.com', password: 'manager-pw-1' })).s === 401);
 await B({ do: 'staff', op: 'active', id: mid, active: true }); await B({ do: 'staff', op: 'password', id: mid, password: 'brand-new-pw-2' }); ok('new password', (await mgr({ do: 'login', email: 'meena@example.com', password: 'brand-new-pw-2' })).s === 200);
 ok('own password needs current', (await mgr({ do: 'password', current: 'x', password: 'another-pw-33' })).error === 'wrong_current'); ok('own password', (await mgr({ do: 'password', current: 'brand-new-pw-2', password: 'another-pw-33' })).ok);
-ok('backup', (await B({ do: 'backup' })).docs.length === 47);
+ok('backup', (await B({ do: 'backup' })).docs.length === 48);
 const g = await Promise.all(Array.from({ length: 12 }, () => O({ do: 'login', email: 'meena@example.com', password: 'guess-guess' }))); ok('guessing locks', g.filter(x => x.s === 429).length >= 4); ok('locked even with right one', (await O({ do: 'login', email: 'meena@example.com', password: 'another-pw-33' })).s === 429); ok('others unaffected', (await O({ do: 'login', email: 'owner@example.com', password: pw })).s === 200);
 await mgr({ do: 'logout' }); ok('signed out', (await mgr({ do: 'sync' })).s === 401);
 console.log(`${n - bad} of ${n} checks passed`); server.close(); process.exit(bad ? 1 : 0);

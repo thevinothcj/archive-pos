@@ -499,7 +499,7 @@ const DEFAULT_CFG = {
   name:'archive.', tagline:'', address:'',
   fssai:'', gstin:'', phone:'', email:'',
   gstRate:5, gstInclusive:false, prefix:'ARC', footer:'Thank you. See you tomorrow.',
-  orderTypes:['Dine-in','Takeaway','Delivery'], tenders:['UPI','Card','Cash'], onlineUp:0, debitPct:.5, creditPct:3, creditBy:'shop'
+  orderTypes:['Dine-in','Takeaway','Delivery'], tenders:['UPI','Card','Cash'], onlineUp:0, debitPct:.4, creditPct:3, cardBy:'customer'
 };
 const PRN='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z"/></svg>';
 /* Dine-in and Takeaway are always offered, whatever else is in Settings */
@@ -595,9 +595,9 @@ function totals(items, discount, tender){
   let tax, gross;
   if(S.cfg.gstInclusive){ tax = rate ? r2(taxable - taxable/(1+rate)) : 0; gross = taxable; }
   else { tax = r2(taxable*rate); gross = taxable + tax; }
-  const kind = !onApp() && ['Debit card','Credit card'].includes(tender) ? tender : '', pct = kind ? cardPct(kind) : 0, onBill = kind==='Credit card' && S.cfg.creditBy==='customer';
-  const extra = onBill ? r2(gross*pct/100) : 0, total = Math.round(gross+extra);
-  return { sub, disc:r2(disc), tax, roundOff:r2(total-gross-extra), total, pct, onBill, fee:onBill?extra:r2(total*pct/100) };
+  const kind = !onApp() && ['Debit card','Credit card'].includes(tender) ? tender : '', pct = kind ? cardPct(kind) : 0, onBill = !!kind && S.cfg.cardBy!=='shop', fee = r2((S.cfg.gstInclusive?taxable-tax:taxable)*pct/100);
+  const extra = onBill ? fee : 0, total = Math.round(gross+extra);
+  return { sub, disc:r2(disc), tax, roundOff:r2(total-gross-extra), total, pct, onBill, fee };
 }
 
 const due = total => Math.max(0, r2(total-(Number(S.dep)||0)));
@@ -668,7 +668,7 @@ function vPos(){
 }
 function vCheckout(){
   const app = onApp(), by = payBy(), t = totals(cartNow(), S.disc, by), n = S.cart.reduce((s,i)=>s+i.qty,0), pay = app?0:S.cfg.gstRate, more = types().slice(2);
-  const ready = S.cart.length&&S.write&&S.live&&(app||by), auto = PR.get().auto, tb = o=>`<button data-act="otype" data-v="${esc(o)}" aria-pressed="${S.otype===o}">${esc(o)}</button>`;
+  const ready = S.cart.length&&S.write&&S.live&&(app||by), tb = o=>`<button data-act="otype" data-v="${esc(o)}" aria-pressed="${S.otype===o}">${esc(o)}</button>`;
   return `<div class="modal co-m" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><div><h3 id="mh">Checkout</h3><p>${n} item${n===1?'':'s'}</p></div><div style="display:flex;gap:8px"><button class="btn sm" data-act="prebill" aria-label="Print the bill before payment">${PRN}Bill</button><button class="x" data-act="mclose" aria-label="Back to the bill">${I.x}</button></div></div>
     <div class="m-body">
       <div class="seg big" role="group" aria-label="Order type">${types().slice(0,2).map(tb).join('')}</div>
@@ -682,11 +682,11 @@ function vCheckout(){
       ${t.roundOff?`<div class="tot"><span>Round off</span><span class="num">${t.roundOff<0?'−':''}${inr(Math.abs(t.roundOff),2)}</span></div>`:''}
       <div class="tot grand"><span>Total</span><span class="num">${inr(t.total)}</span></div>
       ${app?`<div class="notice">${S.otype} collects the payment. No GST is added here.</div>`:`<div class="payt" role="group" aria-label="Payment">${S.cfg.tenders.map(o=>`<button style="text-align:center" data-act="tender" data-v="${esc(o)}" aria-pressed="${S.tender===o}">${esc(o)}</button>`).join('')}</div>`}
-      ${isCard()?`<div class="payt two" role="group" aria-label="Which card">${['Debit card','Credit card'].map(k=>`<button data-act="card" data-v="${k}" aria-pressed="${S.card===k}">${k}<small>${cardPct(k)}% charge</small></button>`).join('')}</div>${S.card?(t.fee&&!t.onBill?`<div class="cardnote">Bank keeps about ${inr(t.fee,2)}. The customer pays ${inr(t.total)}.</div>`:''):'<div class="cardnote">Choose debit or credit to continue.</div>'}`:''}
+      ${isCard()?`<div class="payt two" role="group" aria-label="Which card">${['Debit card','Credit card'].map(k=>`<button data-act="card" data-v="${k}" aria-pressed="${S.card===k}">${k}<small>${cardPct(k)}% charge</small></button>`).join('')}</div>${S.card?(t.fee&&!t.onBill?`<div class="cardnote">The shop pays the ${inr(t.fee,2)} card charge.</div>`:''):'<div class="cardnote">Choose debit or credit to continue.</div>'}`:''}
       ${!app&&S.tender==='Cash'?`<div class="tot" style="align-items:center"><label for="c-paid">Cash received</label><input class="inp num" id="c-paid" style="width:110px;text-align:right" inputmode="decimal" value="${esc(S.paid)}" data-in="paid" placeholder="${t.total}"></div>${Number(S.paid)>t.total?`<div class="tot"><span>Return change</span><b class="num">${inr(Number(S.paid)-t.total,(Number(S.paid)%1)?2:0)}</b></div>`:''}`:''}
       ${!S.write?'<div class="notice">You have view-only access, so billing is turned off.</div>':''}
     </div>
-    <div class="m-body co-f">${auto?'':`<button class="btn" data-act="chargeprint" ${ready?'':'disabled'}>${PRN}${app?'Save':'Charge'} and print</button>`}<button class="btn primary" data-act="${auto?'chargeprint':'charge'}" ${ready?'':'disabled'}>${auto?PRN:''}${app?`Save ${S.otype} order ·`:'Charge'} ${inr(t.total)}</button></div></div>`;
+    <div class="m-body co-f"><button class="btn primary" data-act="charge" ${ready?'':'disabled'}>${app?`Save ${S.otype} order`:'Checkout'} · ${inr(t.total)}</button></div></div>`;
 }
 function vLine(m){
   const i = S.cart[m.ix], has = (i.note||'').split(', ').filter(Boolean), free = has.filter(x=>!MODS.includes(x)).join(', ');
@@ -739,7 +739,7 @@ function vAnalytics(){
   else if(S.aRange==='year'||S.aRange==='all'){ const m={}; os.forEach(o=>{const k=o.day.slice(0,7);(m[k]=m[k]||{v:0,n:0});m[k].v+=o.total;m[k].n++}); const keys=Object.keys(m).sort(); if(S.aRange==='year'){const y=new Date().getFullYear();buckets=[...Array(12)].map((_,i)=>{const k=`${y}-${pad(i+1)}`;return{k,l:new Date(y,i,1).toLocaleString('en-IN',{month:'short'}),v:m[k]?.v||0,n:m[k]?.n||0}})} else buckets=keys.map(k=>({k,l:new Date(k+'-01T00:00').toLocaleString('en-IN',{month:'short',year:'2-digit'}),v:m[k].v,n:m[k].n})); }
   else { const s=new Date(rg.from+'T00:00'), e=new Date(); for(const d=new Date(s); d<=e; d.setDate(d.getDate()+1)){ const k=dayKey(d); buckets.push({k,l:S.aRange==='week'?d.toLocaleString('en-IN',{weekday:'short'}):String(d.getDate()),v:0,n:0}); } const ix={}; buckets.forEach(b=>ix[b.k]=b); os.forEach(o=>{if(ix[o.day]){ix[o.day].v+=o.total;ix[o.day].n++}}); }
   const max = Math.max(1,...buckets.map(b=>b.v)); const nice = niceMax(max); const peak = buckets.reduce((a,b)=>b.v>a.v?b:a,{v:0});
-  const fees = r2(os.reduce((s,o)=>s+(o.cardFee||0),0)), tend = {}, types = {}, items = {};
+  const fees = r2(os.reduce((s,o)=>s+(o.cardOnBill?0:o.cardFee||0),0)), feesOn = r2(os.reduce((s,o)=>s+(o.cardOnBill?o.cardFee||0:0),0)), tend = {}, types = {}, items = {};
   os.forEach(o=>{ tend[o.tender]=(tend[o.tender]||0)+o.total-(o.deposit||0); if(o.deposit) tend.Deposits=(tend.Deposits||0)+o.deposit; types[o.type]=(types[o.type]||0)+o.total; o.items.forEach(i=>{const it=items[i.name]=items[i.name]||{q:0,v:0};it.q+=i.qty;it.v+=i.qty*i.rate}); });
   const topItems = Object.entries(items).sort((a,b)=>b[1].v-a[1].v).slice(0,10);
   const barList = (obj) => { const tot=Object.values(obj).reduce((a,b)=>a+b,0)||1; const ents=Object.entries(obj).sort((a,b)=>b[1]-a[1]); return ents.length?`<div class="bars">${ents.map(([k,v])=>`<div class="bar-row"><span>${esc(k)}</span><div class="track"><div class="fill" style="width:${(v/tot*100).toFixed(1)}%"></div></div><span class="num">${inr(v)}</span></div>`).join('')}</div>`:'<div style="color:var(--muted);font-size:13px">No sales in this range.</div>'; };
@@ -757,7 +757,7 @@ function vAnalytics(){
       ${buckets.map(b=>`<div class="col ${peak.v&&b===peak?'peak':''}"><div class="b" style="height:${(b.v/nice*100).toFixed(2)}%"></div><span class="tip">${esc(b.l)} · ${inr(b.v)} · ${b.n} order${b.n===1?'':'s'}</span><span class="xl">${esc(b.l)}</span></div>`).join('')}
     </div></div></div>
   <div class="cols2">
-    <div class="panel"><h3>Payment split</h3>${barList(tend)}${fees?`<div class="tot" style="margin-top:14px"><span>Bank card charges, about</span><span class="num">${inr(fees,2)}</span></div>`:''}</div>
+    <div class="panel"><h3>Payment split</h3>${barList(tend)}${feesOn?`<div class="tot" style="margin-top:14px"><span>Card charges added to bills</span><span class="num">${inr(feesOn,2)}</span></div>`:''}${fees?`<div class="tot" style="margin-top:14px"><span>Card charges paid by the shop</span><span class="num">${inr(fees,2)}</span></div>`:''}</div>
     <div class="panel"><h3>Order type</h3>${barList(types)}</div>
   </div>
   <div class="panel" style="margin-top:16px"><h3>Best sellers</h3>${topItems.length?`<div class="tbl-wrap" style="border:0"><table class="tbl"><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Sales</th></tr></thead><tbody>${topItems.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r num">${v.q}</td><td class="r num">${inr(v.v)}</td></tr>`).join('')}</tbody></table></div>`:'<div style="color:var(--muted);font-size:13px">No sales in this range.</div>'}</div>`;
@@ -956,9 +956,9 @@ function vSettings(){
     <div class="form-grid">
       <div class="field"><label for="s-debit">Debit card charge (%)</label><input class="inp num" id="s-debit" name="debitPct" inputmode="decimal" value="${esc(c.debitPct)}" ${ro?'disabled':''}></div>
       <div class="field"><label for="s-credit">Credit card charge (%)</label><input class="inp num" id="s-credit" name="creditPct" inputmode="decimal" value="${esc(c.creditPct)}" ${ro?'disabled':''}></div>
-      <div class="field"><label for="s-creditby">Who pays the credit card charge</label><select class="inp" id="s-creditby" name="creditBy" ${ro?'disabled':''}><option value="shop" ${c.creditBy!=='customer'?'selected':''}>The shop</option><option value="customer" ${c.creditBy==='customer'?'selected':''}>The customer (added to the bill)</option></select></div>
+      <div class="field"><label for="s-cardby">Who pays the card charge</label><select class="inp" id="s-cardby" name="cardBy" ${ro?'disabled':''}><option value="customer" ${c.cardBy!=='shop'?'selected':''}>The customer (added to the bill)</option><option value="shop" ${c.cardBy==='shop'?'selected':''}>The shop</option></select></div>
     </div>
-    <p style="margin:-4px 0 0;color:var(--muted);font-size:14px">Debit card charges are always paid by the shop, because RBI does not allow passing them on. Ask your card machine’s bank before adding the credit card charge to bills.</p>
+    <p style="margin:-4px 0 0;color:var(--muted);font-size:14px">Worked out on the drinks after discount, before GST. RBI tells banks that shops should not pass debit card charges to customers, so check with your card machine’s bank.</p>
     <div class="field"><label for="s-foot">Receipt footer</label><input class="inp" id="s-foot" name="footer" value="${esc(c.footer)}" ${ro?'disabled':''}></div>
     ${ro?'':'<div><button class="btn primary" type="submit">Save store details</button></div>'}
   </form>`;
@@ -1126,7 +1126,7 @@ function vPrinter(){
 let toastT;
 function toast(msg){ let t=$('.toast'); if(!t){t=document.createElement('div');t.className='toast';t.setAttribute('role','status');document.body.appendChild(t)} t.textContent=msg; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,2600); }
 
-async function charge(print){
+async function charge(){
   const app = onApp(), cart = cartNow(), by = payBy(), t = totals(cart, S.disc, by);
   if(!by){ toast('Choose debit or credit card'); return; }
   if(app && !/^[a-z0-9][a-z0-9-]{2,}$/i.test(S.ref.trim())){ toast(`Type the order ID from the ${S.otype} app`); $('#c-ref')?.focus(); return; }
@@ -1146,7 +1146,7 @@ async function charge(print){
   S.cart=[]; S.cust={name:'',phone:''}; S.disc=''; S.dep=''; S.seats=[]; S.paid=''; S.modal=null; resetType(); S.otype=S.cfg.orderTypes[0];
   render(); $('#main').scrollTop=0; window.scrollTo(0,0); document.body.scrollTop=0;
   openModal({kind:'receipt', id, order:done, fresh:true});
-  { const c=PR.get(); if(c.auto||print) printOrder(done, c.slip?'both':'bill'); }
+  { const c=PR.get(); if(c.auto) printOrder(done, c.slip?'both':'bill'); }
 }
 
 function download(filename, data, type){
@@ -1159,7 +1159,7 @@ function download(filename, data, type){
   })();
 }
 function csv(rows){ return rows.map(r=>r.map(v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\n'); }
-function ordersCSV(os){ return csv([['Bill','Date','Time','Customer','Phone','Type','Payment','App order ID','Items','Subtotal','Discount','GST','Card charge on bill','Round off','Total','Bank card charge','Status'], ...os.map(o=>[o.bill,o.day,tfmt(o.at),o.customer?.name||'Walk-in',o.customer?.phone||'',o.type,o.tender,o.ref||'',o.items.map(i=>`${i.qty}x ${i.name}`).join('; '),o.subtotal,o.discount,o.tax,o.cardOnBill?o.cardFee:'',o.roundOff,o.total,o.cardFee||'',o.status])]); }
+function ordersCSV(os){ return csv([['Bill','Date','Time','Customer','Phone','Type','Payment','App order ID','Items','Subtotal','Discount','GST','Card charge on bill','Round off','Total','Card charge paid by shop','Status'], ...os.map(o=>[o.bill,o.day,tfmt(o.at),o.customer?.name||'Walk-in',o.customer?.phone||'',o.type,o.tender,o.ref||'',o.items.map(i=>`${i.qty}x ${i.name}`).join('; '),o.subtotal,o.discount,o.tax,o.cardOnBill?o.cardFee:'',o.roundOff,o.total,o.cardOnBill?'':o.cardFee||'',o.status])]); }
 function receiptFile(o){
   const css = [...document.querySelectorAll('style')].map(s=>s.textContent).join('\n');
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.bill)}</title><link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"><style>${css}
@@ -1190,7 +1190,6 @@ document.addEventListener('click', async e => {
     case 'otype': S.otype=v; render(); break;
     case 'tender': S.tender=v; S.card=''; render(); break;
     case 'charge': charge(); break;
-    case 'chargeprint': charge(true); break;
     case 'card': S.card=v; render(); break;
     case 'prebill': { const c=cartNow(), t=totals(c,S.disc,payBy()); if(!c.length) break;
       printOrder({no:0,bill:'Not paid yet',at:new Date().toISOString(),type:S.otype,tender:'To be paid',ref:'',customer:S.cust,items:c,subtotal:t.sub,discount:t.disc,tax:t.tax,gstRate:Number(S.cfg.gstRate)||0,gstInclusive:!!S.cfg.gstInclusive,roundOff:t.roundOff,total:t.total,cardPct:t.pct,cardFee:t.fee,cardOnBill:t.onBill,status:'open'},'bill'); break; }
@@ -1307,7 +1306,7 @@ document.addEventListener('submit', async e => {
   }
   if(kind==='cfg'){
     const body = {...S.cfg, name:fd.name.trim()||DEFAULT_CFG.name, tagline:fd.tagline.trim(), address:fd.address.trim(), fssai:fd.fssai.trim(), gstin:fd.gstin.trim().toUpperCase(), phone:fd.phone.trim(), email:fd.email.trim(),
-      gstRate:Math.max(0,Number(fd.gstRate)||0), gstInclusive:fd.gstInclusive==='1', onlineUp:Math.min(100,Math.max(0,Number(fd.onlineUp)||0)), debitPct:Math.min(10,Math.max(0,Number(fd.debitPct)||0)), creditPct:Math.min(10,Math.max(0,Number(fd.creditPct)||0)), creditBy:fd.creditBy==='customer'?'customer':'shop', prefix:fd.prefix.trim()||'ARC', footer:fd.footer.trim(),
+      gstRate:Math.max(0,Number(fd.gstRate)||0), gstInclusive:fd.gstInclusive==='1', onlineUp:Math.min(100,Math.max(0,Number(fd.onlineUp)||0)), debitPct:Math.min(10,Math.max(0,Number(fd.debitPct)||0)), creditPct:Math.min(10,Math.max(0,Number(fd.creditPct)||0)), cardBy:fd.cardBy==='shop'?'shop':'customer', prefix:fd.prefix.trim()||'ARC', footer:fd.footer.trim(),
       orderTypes:fd.orderTypes.split(',').map(s=>s.trim()).filter(Boolean), tenders:fd.tenders.split(',').map(s=>s.trim()).filter(Boolean)};
     if(!body.orderTypes.length) body.orderTypes=DEFAULT_CFG.orderTypes; if(!body.tenders.length) body.tenders=DEFAULT_CFG.tenders;
     await save('config/store', body, 'Store details saved');

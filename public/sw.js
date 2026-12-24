@@ -1,5 +1,5 @@
 /* Opens offline. Online, it always takes the newest files from the site first. */
-const C='archive-pos-12', F=['./','index.html','store.js','fonts.css','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const C='archive-pos-13', F=['./','index.html','store.js','fonts.css','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('archive-pos-')&&x!==C).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 self.addEventListener('fetch',e=>{

@@ -1,34 +1,29 @@
 # archive. POS
 
-Billing counter for archive. coffee. It is a plain website: no build step, nothing to install.
+Billing counter for archive. coffee, with staff logins. Hosted on Vercel, with a Neon Postgres database.
 
-## Put it online
-
-Free GitHub accounts cannot host a site from a private repository, so host it on Netlify:
-
-1. On this repository's page, choose **Code > Download ZIP** and unzip it on a computer.
-2. Drag the folder onto https://app.netlify.com/drop. You get a live link. Create a free account when it offers, so the link stays up.
-
-With GitHub Pro you can use **Settings > Pages** here instead: branch `main`, folder `/ (root)`.
-
-On the iPad or iPhone, open that link in Safari and tap **Share > Add to Home Screen**. Always open it from that icon.
-
-## Before using it for real bills
-
-- **Data stays on one device.** Bills, menu changes and stock are saved in that device's browser. Other devices do not see them, and clearing the browser's data deletes them.
-- **Back up daily:** Settings > Backup > Download backup. Restore it from the same place.
-- **No logins.** Anyone holding the device can edit prices and cancel bills. Anyone with the link can open the app, but they see an empty copy, never your bills.
-- Never upload a backup file here: it holds customer names and phone numbers.
-- GST is set to 5%, added on top of menu prices at checkout. Change the rate, and add the GSTIN, FSSAI number and address, in Settings.
-
-## Files
-
-| File | What it is |
+| Where | What it is |
 |---|---|
-| `index.html` | The app |
-| `store.js` | Saving, and the starting menu |
-| `fonts.css` | Fonts (DM Serif Display, Instrument Sans, JetBrains Mono; SIL Open Font License) |
-| `sw.js` | Lets it open without internet |
-| `manifest.webmanifest`, `icon-*.png` | Home screen name and icon |
+| `public/` | The app people see. `store.js` holds the sign-in page and keeps devices in step |
+| `api/index.js`, `lib/server.js` | The server: logins, access levels, prices, GST and bill numbers |
+| `lib/menu.js` | Starting menu, used once. Change the menu in the app after that |
+| `test/` | `npm test` with `DATABASE_URL` pointing at an empty throwaway Postgres. Never the real one |
 
-Editing the menu in `store.js` only affects devices that have never opened the app. On a device in use, change the menu inside the app.
+## Access
+
+- **Superadmin** (owner): everything, including staff, store details, GST and backups.
+- **Manager**: orders, bills, menu and prices, stock and reports.
+
+There is no public sign-up. The Superadmin adds people under Settings > Staff.
+
+## Settings Vercel needs
+
+| Name | Value |
+|---|---|
+| `DATABASE_URL` | Added by the Neon integration |
+| `SUPERADMIN_EMAIL` | The owner's email |
+| `SETUP_CODE_SHA256` | SHA-256 of the one-time setup code, in capitals. It stops working once the owner account exists |
+
+The tables are created by themselves on first use. Every push to `main` goes live.
+
+**Owner locked out?** Another Superadmin can set a new password. If there is none, it has to be reset in the database.

@@ -332,7 +332,7 @@ main.till{padding:0;overflow:hidden;display:flex;flex-direction:column;height:ca
 <div id="welcome" role="img" aria-label="archive.">
   <canvas id="pour"></canvas>
   <button class="w-btn" id="w-open">Open counter</button>
-  <div class="w-me"><img alt="" id="w-av"><b id="w-name">Welcome</b><span id="w-role">Checking access</span></div>
+  <div class="w-me"><img alt="" id="w-av"><b id="w-name">Welcome</b><span id="w-role">Staff only</span></div>
 </div>
 
 <div id="app">
@@ -498,14 +498,14 @@ async function boot(){
     S.user = user;
     if(user){
       S.me = await user.me();
-      S.admin = await user.canEdit();
+      S.admin = await user.canEdit(); S.owner = S.me.role==='superadmin'; render();
       const cw = await user.can('data.write');
       S.write = cw === null ? true : cw;
       $('#w-av').src = S.me.avatarUrl;
       $('#w-name').textContent = S.me.name || 'Signed in';
-      $('#w-role').textContent = S.admin ? 'Manager · full access' : (S.write ? 'Counter staff' : 'View only');
+      $('#w-role').textContent = S.owner ? 'Superadmin' : 'Manager';
     } else {
-      $('#w-name').textContent = 'Not signed in'; $('#w-role').textContent = 'Sign in to claude.ai to bill';
+      
     }
   }catch(e){}
   try{
@@ -525,7 +525,7 @@ function onErr(e){ if(e && e.code==='revoked') toast('Access to saved data ended
 async function save(path, data, okMsg){
   if(!S.db){ toast('Saving is unavailable here'); return false; }
   try{ await S.db.doc(path).set(data); if(okMsg) toast(okMsg); return true; }
-  catch(e){ toast(e.code==='invalid_argument' ? 'That couldn’t be saved' : e.code==='quota_exceeded' ? 'Storage is full. Delete old records to continue.' : 'Could not save. Try again.'); return false; }
+  catch(e){ toast(e.code && window.ARCHIVE ? ARCHIVE.say(e) : e.code==='quota_exceeded' ? 'Storage is full. Delete old records to continue.' : 'Could not save. Try again.'); return false; }
 }
 async function del(path, okMsg){
   if(!S.db) return false;
@@ -616,7 +616,7 @@ function vPos(){
   const slot = `<div class="slot"><div class="paper ${S.cart.length?'has':''}"><div class="lg">${I.logo}</div><div class="lines">${S.cart.length?S.cart.map(line).join(''):'<div class="none">Tap a drink to start the bill</div>'}</div>
       ${S.cart.length?`<div class="pf"><button data-act="park">Park</button><button data-act="clear">Clear</button><span>${inr(t.sub-t.disc,(t.sub-t.disc)%1?2:0)}${t.tax&&!S.cfg.gstInclusive?` + GST ${inr(t.tax,2)}`:''}</span></div>`:''}</div>
     <div class="gap"></div>${S.cart.length?`<button class="co" data-act="checkout"><span>Checkout</span><span class="num">${inr(t.total)}</span></button>`:''}</div>`;
-  const pad_ = !active.length ? `<div class="keys"><div class="empty"><b>No drinks yet</b><span>${S.admin?'Add what you sell, with prices, and it shows up here.':'Ask a manager to add the menu in Settings.'}</span>${S.admin?`<button class="btn primary" data-act="prodnew">${I.plus}Add first drink</button>`:''}</div></div>`
+  const pad_ = !active.length ? `<div class="keys"><div class="empty"><b>No drinks yet</b><span>${S.admin?'Add what you sell, with prices, and it shows up here.':'Ask the owner to add the menu.'}</span>${S.admin?`<button class="btn primary" data-act="prodnew">${I.plus}Add first drink</button>`:''}</div></div>`
     : wide.matches ? `<div class="keys">${cats.map(c=>`<h2>${esc(c)}</h2>${keys(c)}`).join('')}</div>`
     : `<div class="keys"><div class="kt">${cats.map(c=>`<button data-act="cat" data-v="${esc(c)}" aria-pressed="${S.cat===c}">${esc(short(c))}</button>`).join('')}</div>${keys(S.cat)}</div>`;
   return strip()+slot+pad_;
@@ -755,18 +755,37 @@ function vInventory(){
 }
 
 /* ---------- Settings ---------- */
+function vStaff(){
+  if(!S.staff){ S.staff=[]; ARCHIVE.staff({op:'list'}).then(l=>{S.staff=l;render();}).catch(()=>{S.staff=null;S.setPane=null;render();toast('Could not load staff. Try again.');}); }
+  return `<div class="page-head"><div><button class="btn sm ghost" data-act="setpane" data-v="" style="padding-left:0">‹ Settings</button><h1 class="h-page">Staff</h1><div class="sub">Only people listed here can sign in.</div></div><button class="btn primary" data-act="staffnew">${I.plus}Add person</button></div>
+  <div class="settings-list">${S.staff.map(p=>`<button class="set-item" data-act="staffopen" data-id="${esc(p.id)}"><span class="ic" style="border-radius:50%;background:${p.active?'#000':'#e4e4e4'};color:${p.active?'#fff':'#555'};font-weight:700">${esc(p.name.trim()[0].toUpperCase())}</span><span style="flex:1;overflow-wrap:anywhere"><b>${esc(p.name)}${p.id===S.me.id?' (you)':''}</b><span>${p.role==='superadmin'?'Superadmin':'Manager'}${p.active?'':' · turned off'} · ${esc(p.email)}</span></span>›</button>`).join('')||'<div class="empty">Loading…</div>'}</div>
+  <div class="panel" style="margin-top:20px;color:var(--muted)"><b style="color:var(--fg)">What each can do</b><p style="margin:8px 0 0">Managers take orders, cancel bills, change the menu and prices, and handle stock and reports. The Superadmin can also change staff, store details and GST, and download backups.</p></div>`;
+}
+function vStaffForm(m){
+  const p = m.id && S.staff.find(x=>x.id===m.id);
+  if(!p) return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><h3 id="mh">Add person</h3><button class="x" data-act="mclose" aria-label="Close">${I.x}</button></div>
+    <form class="m-body" data-form="staff" autocomplete="off"><div class="field"><label for="st-name">Name</label><input class="inp" id="st-name" name="name" required maxlength="60" data-autofocus></div><div class="field"><label for="st-email">Email</label><input class="inp" id="st-email" name="email" type="email" required autocapitalize="none"></div>
+    <div class="field"><label for="st-role">Access</label><select class="inp" id="st-role" name="role"><option value="manager">Manager</option><option value="superadmin">Superadmin (full control)</option></select></div>
+    <div class="field"><label for="st-pass">First password (10 or more characters)</label><input class="inp" id="st-pass" name="password" type="text" minlength="10" required autocomplete="off" autocapitalize="none"></div><p style="margin:0;color:var(--muted);font-size:14px">Tell them this password yourself. They can change it under Account.</p><button class="btn primary" type="submit" style="min-height:52px">Add</button></form></div>`;
+  const self = p.id===S.me.id;
+  return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><div><h3 id="mh">${esc(p.name)}</h3><p style="overflow-wrap:anywhere">${esc(p.email)}</p></div><button class="x" data-act="mclose" aria-label="Close">${I.x}</button></div>
+    ${self?'<div class="m-body">This is you. Change your password under Account.</div>':`<div class="m-body"><div class="eyebrow">Access</div><div class="seg">${[['manager','Manager'],['superadmin','Superadmin']].map(([v,l])=>`<button data-act="staffrole" data-v="${v}" aria-pressed="${p.role===v}">${l}</button>`).join('')}</div>
+    <form data-form="staffpass" style="display:flex;flex-direction:column;gap:10px"><div class="field"><label for="st-new">New password (10 or more characters)</label><input class="inp" id="st-new" name="password" type="text" minlength="10" required autocomplete="off" autocapitalize="none"></div><button class="btn" type="submit">Set new password</button></form></div>
+    <div class="m-foot"><button class="btn ${p.active?'danger':'primary'}" data-act="staffactive" data-v="${p.active?0:1}" style="flex:1">${p.active?'Turn off sign-in':'Turn sign-in back on'}</button></div>`}</div>`;
+}
 function vSettings(){
   if(S.setPane==='products') return vProducts();
-  const c = S.cfg, ro = !S.admin;
-  return `<div class="page-head"><div><h1 class="h-page">Settings</h1><div class="sub">${ro?'Only managers can change these.':'Changes are saved on this device.'}</div></div>${S.me?`<div class="who"><img src="${esc(S.me.avatarUrl)}" alt=""><span>${esc(S.me.name||'You')} · ${S.admin?'Manager':S.write?'Staff':'View only'}</span></div>`:''}</div>
+  if(S.setPane==='staff' && S.owner) return vStaff();
+  const c = S.cfg, ro = !S.owner;
+  return `<div class="page-head"><div><h1 class="h-page">Settings</h1><div class="sub">${ro?'Only the Superadmin can change store details, GST and staff.':'Changes reach every device in a few seconds.'}</div></div>${S.me?`<div class="who"><img src="${esc(S.me.avatarUrl)}" alt=""><span>${esc(S.me.name||'You')} · ${S.owner?'Superadmin':'Manager'}</span></div>`:''}</div>
   <div class="settings-list" style="margin-bottom:22px">
+    ${S.owner?`<button class="set-item" data-act="setpane" data-v="staff"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500c2.200.8 3.500 2.800 3.500 5.500"/></svg></span><span style="flex:1"><b>Staff</b><span>Who can sign in, and their passwords</span></span>›</button>`:''}
     <button class="set-item" data-act="setpane" data-v="products"><span class="ic">${I.tag}</span><span style="flex:1"><b>Manage menu</b><span>${S.products.length} product${S.products.length===1?'':'s'} · names, categories, prices</span></span>›</button>
     <button class="set-item" data-act="nav" data-v="inventory"><span class="ic">${I.stock}</span><span style="flex:1"><b>Materials</b><span>Stock you track and reorder</span></span>›</button>
     <button class="set-item" data-act="nav" data-v="purchase"><span class="ic">${I.truck}</span><span style="flex:1"><b>Vendors & purchases</b><span>Suppliers you buy from</span></span>›</button>
     <button class="set-item" data-act="welcomeshow"><span class="ic">${I.store}</span><span style="flex:1"><b>Play the opening</b><span>The screen staff see when they open the app</span></span>›</button>
   </div>
-  <h2 class="h-sec" style="margin-bottom:12px">Backup</h2>
-  <div class="panel" style="margin-bottom:22px"><p style="margin:0 0 14px;color:var(--muted)">Bills, menu and stock are saved on this device only. Download a backup every day and keep it somewhere safe.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="backup">${I.down}Download backup</button><label class="btn" style="cursor:pointer">Restore backup<input type="file" id="restore" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div></div>
+  ${S.owner?`<h2 class="h-sec" style="margin-bottom:12px">Backup</h2><div class="panel" style="margin-bottom:22px"><p style="margin:0 0 14px;color:var(--muted)">Everything is saved online. You can also keep your own copy of all bills, menu and stock.</p><button class="btn primary" data-act="backup">${I.down}Download backup</button></div>`:''}
   <h2 class="h-sec" style="margin-bottom:12px">Store details</h2>
   <form class="panel" id="cfg-form" data-form="cfg" style="display:flex;flex-direction:column;gap:14px">
     <div class="eyebrow">Printed on every receipt</div>
@@ -815,11 +834,10 @@ function renderModal(){
     const w = waiting();
     h = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><div><h3 id="mh">To make</h3><p>${w.length?w.length+' order'+(w.length===1?'':'s')+' waiting':'Nothing waiting'}</p></div><button class="x" data-act="mclose" aria-label="Close">${I.x}</button></div><div class="m-body">${w.length?`<div class="q-list">${w.map(ticket).join('')}</div>`:'<div class="empty" style="padding:20px 0"><span>Paid orders show up here for the barista.</span></div>'}</div></div>`;
   }
-  if(m.kind==='restore'){
-    h = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><div><h3 id="mh">Restore backup?</h3><p>${m.orders} bill${m.orders===1?'':'s'} in this file</p></div><button class="x" data-act="mclose" aria-label="Close">${I.x}</button></div><div class="m-body">This replaces everything saved on this device now, including any bills made since the backup.</div><div class="m-foot"><button class="btn" data-act="mclose">Keep current data</button><button class="btn danger" data-act="restoreyes">Replace with backup</button></div></div>`;
-  }
   if(m.kind==='account'){
-    h = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><h3 id="mh">Account</h3><button class="x" data-act="mclose" aria-label="Close">${I.x}</button></div><div class="m-body" style="align-items:center;text-align:center;padding-block:28px"><div class="bigav">${esc((S.me?.name||'A').trim()[0].toUpperCase())}</div><div><b style="font-size:18px">${esc(S.me?.name||'Not signed in')}</b><div style="color:var(--muted)">${S.admin?'Manager · full access':S.write?'Counter staff':'View only'}</div></div></div></div>`;
+    h = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><h3 id="mh">Account</h3><button class="x" data-act="mclose" aria-label="Close">${I.x}</button></div><div class="m-body" style="align-items:center;text-align:center;padding-block:28px"><div class="bigav">${esc((S.me?.name||'A').trim()[0].toUpperCase())}</div><div><b style="font-size:18px">${esc(S.me?.name||'Not signed in')}</b><div style="color:var(--muted)">${S.owner?'Superadmin':'Manager'}<br>${esc(S.me?.email||'')}</div></div></div>
+      <form data-form="mypass" class="m-body" style="border-top:1px solid var(--line)"><input type="text" name="u" autocomplete="username" value="${esc(S.me?.email||'')}" hidden><div class="field"><label for="mp-old">Current password</label><input class="inp" id="mp-old" name="current" type="password" autocomplete="current-password" required></div><div class="field"><label for="mp-new">New password (10 or more characters)</label><input class="inp" id="mp-new" name="password" type="password" autocomplete="new-password" minlength="10" required></div><button class="btn" type="submit">Change password</button></form>
+      <div class="m-foot"><button class="btn primary" data-act="signout" style="flex:1;min-height:52px">Sign out</button></div></div>`;
   }
   if(m.kind==='pick'){
     const p = S.products.find(x=>x.id===m.id); if(!p){ closeModal(); return; }
@@ -893,6 +911,7 @@ function renderModal(){
   if(m.kind==='checkout'){ if(!S.cart.length){ closeModal(); return; } h = vCheckout(); }
   if(m.kind==='temp'){ const p=S.products.find(x=>x.id===m.id); if(!p){ closeModal(); return; }
     h = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><h3 id="mh">${esc(p.name)}</h3><button class="x" data-act="mclose" aria-label="Close">${I.x}</button></div><div class="m-body"><div class="hc"><button data-act="temp" data-v="Hot" data-autofocus><svg viewBox="0 0 24 24"><path d="M7 20c-3-3 2.500-5 0-8.500S9 6 7 3M12.500 20c-3-3 2.500-5 0-8.500s2-5.500 0-8.500M18 20c-3-3 2.500-5 0-8.500S20 6 18 3"/></svg><b>Hot</b><span>${inr(rateFor(p,false))}</span></button><button data-act="temp" data-v="Cold"><svg viewBox="0 0 24 24"><path d="M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M9 3.500l3 3 3-3M9 20.500l3-3 3 3M3.500 11l4-1.300L6.700 5.500M20.500 13l-4 1.300.8 4.200M20.500 11l-4-1.300.8-4.200M3.500 13l4 1.300-.8 4.200"/></svg><b>Cold</b><span>${inr(rateFor(p,true))}</span></button></div></div></div>`; }
+  if(m.kind==='staff') h = vStaffForm(m);
   if(m.kind==='line'){ if(!S.cart[m.ix]){ closeModal(); return; } h = vLine(m); }
   const fid = L.contains(document.activeElement) ? document.activeElement.id : '', sel = fid ? document.activeElement.selectionStart : null, top = $('#layer .modal')?.scrollTop||0;
   L.innerHTML = '<div class="scrim" data-act="'+(m.kind==='line'?'linedone':'mclose')+'"></div>' + h;
@@ -926,21 +945,22 @@ function toast(msg){ let t=$('.toast'); if(!t){t=document.createElement('div');t
 
 async function charge(){
   const t = totals(S.cart, S.disc);
-  const now = new Date(); const day = dayKey(now);
-  const no = dayOrders(day).length + 1;
-  const bill = `${(S.cfg.prefix||'ARC').replace(/[^A-Za-z0-9]/g,'')}-${day.slice(2).replace(/-/g,'')}-${pad(no,4)}`;
-  const id = `${bill}-${Math.random().toString(36).slice(2,6)}`;
   const paid = Number(S.paid)||0;
-  const order = { bill, no, at:now.toISOString(), day, type:S.otype, tender:S.tender, customer:{name:S.cust.name.trim(),phone:S.cust.phone.trim()},
+  const order = { type:S.otype, tender:S.tender, customer:{name:S.cust.name.trim(),phone:S.cust.phone.trim()},
     items:S.cart.map(i=>({pid:i.pid,name:i.name,qty:i.qty,rate:i.rate,note:i.note||'',bean:i.bean||''})), subtotal:t.sub, discount:t.disc, tax:t.tax, gstRate:Number(S.cfg.gstRate)||0, gstInclusive:!!S.cfg.gstInclusive,
     roundOff:t.roundOff, total:t.total, cashReceived:S.tender==='Cash'&&paid?paid:null, change:S.tender==='Cash'&&paid>due(t.total)?r2(paid-due(t.total)):0, deposit:Math.min(t.total,Number(S.dep)||0), made:false, by:S.me?.id||null, status:'paid' };
+  const sig = JSON.stringify([order.items,order.customer,order.type,order.tender,order.discount,order.total]);
+  if(S.try?.sig!==sig) S.try = {sig, id:rid()+'-'+Math.random().toString(36).slice(2,8)};
+  const id = S.try.id;
   const btn = $('[data-act="charge"]'); if(btn){ btn.disabled = true; btn.textContent='Saving…'; }
-  const ok = await save('orders/'+id, order);
-  if(!ok){ render(); return; }
+  let done;
+  try{ done = await ARCHIVE.charge(id, order); }
+  catch(e){ if(e.code==='price_changed' && e.rates) S.cart.forEach((i,n)=>{ i.rate=e.rates[n]; }); render(); toast(ARCHIVE.say(e)); return; }
+  S.try = null;
   if(S.resumed){ del('parked/'+S.resumed); S.resumed=null; }
   S.cart=[]; S.cust={name:'',phone:''}; S.disc=''; S.dep=''; S.seats=[]; S.paid=''; S.modal=null;
   render(); $('#main').scrollTop=0; window.scrollTo(0,0); document.body.scrollTop=0;
-  openModal({kind:'receipt', id, order, fresh:true});
+  openModal({kind:'receipt', id, order:done, fresh:true});
 }
 
 function download(filename, data, type){
@@ -1029,8 +1049,11 @@ document.addEventListener('click', async e => {
     case 'queue': openModal({kind:'queue'}); break;
     case 'account': openModal({kind:'account'}); break;
     case 'refresh': try{ const r=await S.db.collection('parked').get(); S.parked=r.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.at<b.at?-1:1); render(); toast('Up to date'); }catch(e){ toast('Could not refresh'); } break;
-    case 'backup': download(`archive-backup-${today()}.json`, ARCHIVE_STORE.dump(), 'application/json'); break;
-    case 'restoreyes': if(await ARCHIVE_STORE.load(m.docs)){ closeModal(); toast('Backup restored'); } else toast('Could not restore'); break;
+    case 'backup': el.disabled=true; try{ download(`archive-backup-${today()}.json`, await ARCHIVE.backup(), 'application/json'); }catch(e){ toast(ARCHIVE.say(e)); } el.disabled=false; break;
+    case 'signout': await ARCHIVE.signOut(); break;
+    case 'staffnew': openModal({kind:'staff'}); break;
+    case 'staffopen': openModal({kind:'staff',id}); break;
+    case 'staffrole': case 'staffactive': try{ S.staff=await ARCHIVE.staff(a==='staffrole'?{op:'role',id:m.id,role:v}:{op:'active',id:m.id,active:v==='1'}); render(); toast('Saved'); }catch(e){ toast(ARCHIVE.say(e)); } break;
     case 'mclose': closeModal(); break;
   }
 });
@@ -1055,17 +1078,18 @@ async function addStock(items){
   }
 }
 
-document.addEventListener('change', async e => {
-  if(e.target.id!=='restore') return;
-  const f=e.target.files[0]; e.target.value=''; if(!f) return;
-  try{ const d=JSON.parse(await f.text()); if(d.app!=='archive-pos'||!d.docs||typeof d.docs!=='object') throw 0; openModal({kind:'restore',docs:d.docs,orders:Object.keys(d.docs).filter(k=>k.startsWith('orders/')).length}); }
-  catch(err){ toast('That isn’t an archive. backup file'); }
-});
-
 document.addEventListener('submit', async e => {
   const f = e.target; const kind = f.dataset.form; if(!kind) return;
   e.preventDefault();
   const fd = Object.fromEntries(new FormData(f).entries());
+  if(kind==='staff'||kind==='staffpass'||kind==='mypass'){
+    const b=f.querySelector('[type=submit]'); b.disabled=true;
+    try{
+      if(kind==='mypass'){ await ARCHIVE.password(fd.current,fd.password); S.modal=null; render(); toast('Password changed'); }
+      else { S.staff=await ARCHIVE.staff(kind==='staff'?{op:'add',name:fd.name,email:fd.email,role:fd.role,password:fd.password}:{op:'password',id:S.modal.id,password:fd.password}); S.modal=null; render(); toast(kind==='staff'?'Added. They can sign in now.':'New password set'); }
+    }catch(err){ b.disabled=false; toast(ARCHIVE.say(err)); }
+    return;
+  }
   if(kind==='cfg'){
     const body = {...S.cfg, name:fd.name.trim()||DEFAULT_CFG.name, tagline:fd.tagline.trim(), address:fd.address.trim(), fssai:fd.fssai.trim(), gstin:fd.gstin.trim().toUpperCase(), phone:fd.phone.trim(), email:fd.email.trim(),
       gstRate:Math.max(0,Number(fd.gstRate)||0), gstInclusive:fd.gstInclusive==='1', prefix:fd.prefix.trim()||'ARC', footer:fd.footer.trim(),

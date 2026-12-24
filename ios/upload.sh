@@ -15,7 +15,7 @@ MAJOR=${VERSION#Xcode }; MAJOR=${MAJOR%%.*}
 
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 say "Downloading the app project"
-curl -fsSL https://github.com/thevinothcj/archive-pos/archive/refs/heads/ios-app.tar.gz | tar -xz -C "$WORK" --strip-components 1 || stop "The download failed. Check your internet."
+curl -fsSL https://github.com/thevinothcj/archive-pos/archive/refs/heads/main.tar.gz | tar -xz -C "$WORK" --strip-components 1 || stop "The download failed. Check your internet."
 
 build() {
   xcodebuild archive -project "$WORK/ios/Archive.xcodeproj" -scheme Archive -configuration Release -destination 'generic/platform=iOS' \

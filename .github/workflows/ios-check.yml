@@ -1,6 +1,6 @@
 # Compiles the iPad and iPhone app, opens it on simulators and saves what it shows to the ios-check branch
 name: iOS app check
-on: { push: { branches: [ios-app], paths: ['ios/**', '.github/workflows/ios-check.yml'] }, workflow_dispatch: {} }
+on: { push: { branches: [main], paths: ['ios/**', '.github/workflows/ios-check.yml'] }, workflow_dispatch: {} }
 permissions: { contents: write }
 concurrency: { group: ios-check, cancel-in-progress: true }
 jobs:

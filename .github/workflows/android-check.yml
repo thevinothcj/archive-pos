@@ -1,7 +1,7 @@
 # Builds the Android app, opens it on an emulator and saves the app and what it shows to the android-check branch.
 # The release files are unsigned: the signing key is never kept in this repository.
 name: Android app check
-on: { push: { branches: [android-app], paths: ['android/**', '.github/workflows/android-check.yml'] }, workflow_dispatch: {} }
+on: { push: { branches: [main], paths: ['android/**', '.github/workflows/android-check.yml'] }, workflow_dispatch: {} }
 permissions: { contents: write }
 concurrency: { group: android-check, cancel-in-progress: true }
 jobs:

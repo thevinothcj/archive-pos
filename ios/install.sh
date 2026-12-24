@@ -28,7 +28,7 @@ echo "Found: $NAME ($MODEL)"
 [ "$DEVMODE" != disabled ] || stop "Turn on Developer Mode on the iPhone: Settings > Privacy & Security > Developer Mode. It restarts. Then run this again."
 
 say "Downloading the app project"
-curl -fsSL https://github.com/thevinothcj/archive-pos/archive/refs/heads/ios-app.tar.gz | tar -xz -C "$WORK" --strip-components 1 || stop "The download failed. Check your internet."
+curl -fsSL https://github.com/thevinothcj/archive-pos/archive/refs/heads/main.tar.gz | tar -xz -C "$WORK" --strip-components 1 || stop "The download failed. Check your internet."
 
 say "Building it for your iPhone (a few minutes, keep it unlocked)"
 if ! xcodebuild build -project "$WORK/ios/Archive.xcodeproj" -scheme Archive -configuration Release -destination "id=$UDID" -derivedDataPath "$WORK/dd" \

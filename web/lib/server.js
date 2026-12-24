@@ -60,7 +60,7 @@ const cleanJoined = v => { v = String(v || '').trim(); if (v && (!/^\d{4}-\d\d-\
 
 /* sold on a delivery app: the app collects the money and the GST, so none is added here */
 const APPS = ['Swiggy', 'Zomato'];
-const DEFAULTS = { gstRate: 5, gstInclusive: false, prefix: 'ARC', debitPct: 0.4, creditPct: 3, cardBy: 'customer' };
+const DEFAULTS = { gstRate: 5, gstInclusive: false, prefix: 'ARC', debitPct: 0.4, creditPct: 3, cardBy: 'customer', maxDisc: 20 };
 /* card charge: a percentage of the drinks after discount and before GST, added to the bill unless the owner sets the shop to pay it */
 const CARDS = { 'Debit card': 'debitPct', 'Credit card': 'creditPct' };
 const COLD_ONLY = p => p.temp === 'cold', KEEP = /^(products|parked|materials|purchases|orders|petty|config|emp|adv|pay)\/[\w.-]{1,80}$/;
@@ -91,6 +91,8 @@ async function charge(pool, me, b) {
     const sub = r2(lines.reduce((s, i) => s + i.qty * i.rate, 0)), disc = r2(Math.min(Math.max(Number(o.discount) || 0, 0), sub)), net = sub - disc, pct = app ? 0 : Number(cfg.gstRate) || 0, g = pct / 100;
     const tax = cfg.gstInclusive ? (g ? r2(net - net / (1 + g)) : 0) : r2(net * g), gross = cfg.gstInclusive ? net : net + tax;
     const card = !app && Object.hasOwn(CARDS, o.tender), cardPct = card ? Number(cfg[CARDS[o.tender]]) || 0 : 0, onBill = card && cfg.cardBy !== 'shop', fee = r2((cfg.gstInclusive ? net - tax : net) * cardPct / 100), extra = onBill ? fee : 0, total = Math.round(gross + extra);
+    /* a manager can only discount up to the owner's limit */
+    if (me.role !== 'superadmin' && disc > r2(sub * (Number(cfg.maxDisc) || 0) / 100)) throw new Stop(403, 'disc_limit', { max: Number(cfg.maxDisc) || 0 });
     if (total !== Number(o.total)) throw new Stop(409, 'price_changed', { rates: base });
     if (!app && o.tender === 'Cash' && Number(o.cashReceived) > 0 && Number(o.cashReceived) < total) throw new Stop(400, 'cash_short');
     const now = new Date(), day = new Date(now.getTime() + 330 * 60000).toISOString().slice(0, 10);
@@ -165,6 +167,7 @@ async function put(pool, me, b) {
   if (kind === 'config' && (me.role !== 'superadmin' || path !== 'config/store')) throw new Stop(403, 'superadmin_only');
   if (kind === 'config' && !(Number(data.gstRate) >= 0 && Number(data.gstRate) <= 50 && (data.onlineUp === undefined || (Number(data.onlineUp) >= 0 && Number(data.onlineUp) <= 100)))) throw new Stop(400, 'bad_data');
   if (kind === 'config' && ['orderTypes', 'tenders'].some(k => data[k] !== undefined && !(Array.isArray(data[k]) && data[k].length && data[k].length <= 20 && data[k].every(x => typeof x === 'string')))) throw new Stop(400, 'bad_data');
+  if (kind === 'config' && data.maxDisc !== undefined && !(typeof data.maxDisc === 'number' && data.maxDisc >= 0 && data.maxDisc <= 100)) throw new Stop(400, 'bad_data');
   if (kind === 'config' && (!['debitPct', 'creditPct'].every(k => data[k] === undefined || (typeof data[k] === 'number' && data[k] >= 0 && data[k] <= 10)) || ![undefined, 'shop', 'customer'].includes(data.cardBy))) throw new Stop(400, 'bad_data');
   if (PRIVATE.includes(kind)) { if (me.role !== 'superadmin') throw new Stop(403, 'superadmin_only'); return payroll(pool, me, kind, path, data); }
   const money = v => v === null || v === undefined || (typeof v === 'number' && v >= 0 && v < 1e6);
@@ -175,6 +178,7 @@ async function put(pool, me, b) {
     if (kind === 'orders') { // a bill is never rewritten: it can be marked made, or cancelled once
       const [r] = await q('select data from docs where path=$1 and not gone', [path]); if (!r) throw new Stop(404, 'no_bill');
       next = { ...r.data, made: !!data.made };
+      if (data.status === 'cancelled' && r.data.status !== 'cancelled' && me.role !== 'superadmin' && r.data.day !== new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)) throw new Stop(403, 'old_bill');
       if (data.status === 'cancelled' && r.data.status !== 'cancelled') Object.assign(next, { status: 'cancelled', cancelledAt: new Date().toISOString(), cancelledBy: me.id });
     }
     if (kind === 'petty') { // an entry is never rewritten or deleted: it can only be cancelled once, and stays on record

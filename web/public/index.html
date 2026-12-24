@@ -503,7 +503,7 @@ const DEFAULT_CFG = {
   name:'archive.', tagline:'', address:'',
   fssai:'', gstin:'', phone:'', email:'',
   gstRate:5, gstInclusive:false, prefix:'ARC', footer:'Thank you. See you tomorrow.',
-  orderTypes:['Dine-in','Takeaway','Delivery'], tenders:['UPI','Card','Cash'], onlineUp:0, debitPct:.4, creditPct:3, cardBy:'customer'
+  orderTypes:['Dine-in','Takeaway','Delivery'], tenders:['UPI','Card','Cash'], onlineUp:0, debitPct:.4, creditPct:3, cardBy:'customer', maxDisc:20
 };
 const PRN='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z"/></svg>';
 /* Dine-in and Takeaway are always offered, whatever else is in Settings */
@@ -900,7 +900,7 @@ function vStaff(){
   if(!S.staff){ S.staff=[]; ARCHIVE.staff({op:'list'}).then(l=>{S.staff=l;render();}).catch(()=>{S.staff=null;S.setPane=null;render();toast('Could not load staff. Try again.');}); }
   return `<div class="page-head"><div><button class="btn sm ghost" data-act="setpane" data-v="" style="padding-left:0">‹ Settings</button><h1 class="h-page">Staff</h1><div class="sub">Only people listed here can sign in.</div></div><button class="btn primary" data-act="staffnew">${I.plus}Add person</button></div>
   <div class="settings-list">${S.staff.map(p=>`<button class="set-item" data-act="staffopen" data-id="${esc(p.id)}"><span class="ic" style="border-radius:50%;background:${p.active?'#000':'#e4e4e4'};color:${p.active?'#fff':'#555'};font-weight:700">${esc(p.name.trim()[0].toUpperCase())}</span><span style="flex:1;overflow-wrap:anywhere"><b>${esc(p.name)}${p.id===S.me.id?' (you)':''}</b><span>${p.title?esc(p.title)+' · ':''}${p.role==='superadmin'?'Superadmin':'Manager'}${p.active?'':' · turned off'} · ${esc(p.email)}</span></span>›</button>`).join('')||'<div class="empty">Loading…</div>'}</div>
-  <div class="panel" style="margin-top:20px;color:var(--muted)"><b style="color:var(--fg)">What each can do</b><p style="margin:8px 0 0">Managers take orders, cancel bills, change the menu and prices, and handle stock and reports. The Superadmin can also change staff, store details and GST, and download backups.</p></div>`;
+  <div class="panel" style="margin-top:20px;color:var(--muted)"><b style="color:var(--fg)">What each can do</b><p style="margin:8px 0 0">Managers take orders, cancel the day’s bills, give discounts up to your limit, change the menu and prices, and handle stock and reports. The Superadmin can also change staff, store details and GST, and download backups.</p></div>`;
 }
 function vStaffForm(m){
   const p = m.id && S.staff.find(x=>x.id===m.id);
@@ -955,6 +955,7 @@ function vSettings(){
       <div class="field"><label for="s-prefix">Bill number prefix</label><input class="inp" id="s-prefix" name="prefix" value="${esc(c.prefix)}" ${ro?'disabled':''}></div>
       <div class="field"><label for="s-up">Swiggy and Zomato prices higher by (%)</label><input class="inp num" id="s-up" name="onlineUp" inputmode="decimal" value="${esc(c.onlineUp)}" ${ro?'disabled':''}></div>
     </div>
+    <div class="form-grid"><div class="field"><label for="s-maxd">Largest discount a manager can give (%)</label><input class="inp num" id="s-maxd" name="maxDisc" inputmode="decimal" value="${esc(c.maxDisc)}" ${ro?'disabled':''}></div></div>
     <div class="form-grid">
       <div class="field"><label for="s-types">Order types (comma separated)</label><input class="inp" id="s-types" name="orderTypes" value="${esc(c.orderTypes.join(', '))}" ${ro?'disabled':''}></div>
       <div class="field"><label for="s-tenders">Payment methods (comma separated)</label><input class="inp" id="s-tenders" name="tenders" value="${esc(c.tenders.join(', '))}" ${ro?'disabled':''}></div>
@@ -978,7 +979,7 @@ function vProducts(){
 }
 
 /* ================= modals ================= */
-function openModal(m){ S.modal = m; renderModal(); setTimeout(()=>{ const f=$('#layer [data-autofocus]'); if(f) f.focus(); },30); }
+function openModal(m){ S.modal = m; renderModal(); setTimeout(()=>{ const f=$('#layer [data-autofocus]'); if(f && !$('#layer').contains(document.activeElement)) f.focus(); },30); }
 function closeModal(){ S.modal = null; renderModal(); }
 function renderModal(){
   const m = S.modal, L = $('#layer');
@@ -1011,7 +1012,7 @@ function renderModal(){
       <div style="padding-top:16px">${receiptHTML(o)}</div>
       ${m.confirmCancel?`<div class="m-body"><div class="notice">Cancel bill #${pad(o.no,4)}? It stays in your records, marked cancelled, and is left out of revenue.</div></div>`:''}
       <div class="m-foot">
-        ${o.status!=='cancelled'&&S.write&&!m.fresh?(m.confirmCancel?`<button class="btn" data-act="cancelno">Keep bill</button><button class="btn danger" data-act="cancelyes">Cancel bill</button>`:`<button class="btn danger" data-act="cancelask">Cancel bill</button>`):''}
+        ${o.status!=='cancelled'&&S.write&&!m.fresh&&(S.owner||o.day===today())?(m.confirmCancel?`<button class="btn" data-act="cancelno">Keep bill</button><button class="btn danger" data-act="cancelyes">Cancel bill</button>`:`<button class="btn danger" data-act="cancelask">Cancel bill</button>`):''}
         ${o.customer?.phone?`<button class="btn" data-act="copymsg">Copy WhatsApp message</button>`:''}
         <button class="btn" data-act="printslip">Print drink slip</button><button class="btn" data-act="printbill">Print bill</button>
         <button class="btn" data-act="dlreceipt">${I.down}Download receipt</button>
@@ -1135,6 +1136,7 @@ function toast(msg){ let t=$('.toast'); if(!t){t=document.createElement('div');t
 async function charge(){
   const app = onApp(), cart = cartNow(), by = payBy(), t = totals(cart, S.disc, by);
   if(!by){ toast('Choose debit or credit card'); return; }
+  if(!S.owner && t.disc>r2(t.sub*(Number(S.cfg.maxDisc)||0)/100)){ toast(`Managers can give up to ${Number(S.cfg.maxDisc)||0}% off. Ask the owner for more.`); $('#c-disc')?.focus(); return; }
   if(app && !/^[a-z0-9][a-z0-9-]{2,}$/i.test(S.ref.trim())){ toast(`Type the order ID from the ${S.otype} app`); $('#c-ref')?.focus(); return; }
   const paid = Number(S.paid)||0;
   if(S.tender==='Cash' && !app && S.paid!=='' && !(paid>=t.total)){ toast('The cash received is less than the total'); $('#c-paid')?.focus(); return; }
@@ -1321,9 +1323,9 @@ async function submit(f, kind){
   }
   if(kind==='cfg'){
     const body = {...S.cfg, name:fd.name.trim()||DEFAULT_CFG.name, tagline:fd.tagline.trim(), address:fd.address.trim(), fssai:fd.fssai.trim(), gstin:fd.gstin.trim().toUpperCase(), phone:fd.phone.trim(), email:fd.email.trim(),
-      gstRate:num(fd.gstRate), gstInclusive:fd.gstInclusive==='1', onlineUp:num(fd.onlineUp), debitPct:num(fd.debitPct), creditPct:num(fd.creditPct), cardBy:fd.cardBy==='shop'?'shop':'customer', prefix:fd.prefix.trim()||'ARC', footer:fd.footer.trim(),
+      gstRate:num(fd.gstRate), gstInclusive:fd.gstInclusive==='1', onlineUp:num(fd.onlineUp), debitPct:num(fd.debitPct), creditPct:num(fd.creditPct), maxDisc:num(fd.maxDisc), cardBy:fd.cardBy==='shop'?'shop':'customer', prefix:fd.prefix.trim()||'ARC', footer:fd.footer.trim(),
       orderTypes:fd.orderTypes.split(',').map(s=>s.trim()).filter(Boolean), tenders:fd.tenders.split(',').map(s=>s.trim()).filter(Boolean)};
-    for(const [k,max,l] of [['gstRate',50,'GST rate'],['onlineUp',100,'Swiggy and Zomato increase'],['debitPct',10,'debit card charge'],['creditPct',10,'credit card charge']]) if(!(body[k]>=0&&body[k]<=max)){ toast(`Check the ${l}. Use a number from 0 to ${max}.`); return; }
+    for(const [k,max,l] of [['gstRate',50,'GST rate'],['maxDisc',100,'manager discount limit'],['onlineUp',100,'Swiggy and Zomato increase'],['debitPct',10,'debit card charge'],['creditPct',10,'credit card charge']]) if(!(body[k]>=0&&body[k]<=max)){ toast(`Check the ${l}. Use a number from 0 to ${max}.`); return; }
     if(!body.orderTypes.length) body.orderTypes=DEFAULT_CFG.orderTypes; if(!body.tenders.length) body.tenders=DEFAULT_CFG.tenders;
     await save('config/store', body, 'Store details saved');
   }

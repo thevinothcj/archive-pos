@@ -6,16 +6,16 @@ const SAY = {
   bad_email:'Check the email address.', bad_name:'Enter a name.', already_setup:'The Superadmin account already exists. Reload and sign in.', email_used:'Someone with that email is already on the list.', wrong_current:'Your current password isn’t right.',
   superadmin_only:'Only the Superadmin can do that.', not_yourself:'You can’t change your own access.', need_ref:'Type the order ID from the Swiggy or Zomato app.', ref_used:'That order ID already has a bill today.', price_changed:'A price or the GST changed. The bill is updated. Check it, then charge again.', signed_out:'Please sign in again.',
   pay_done:'That month is already paid for this person.', adv_over:'That is more than the advance they still owe.', adv_used:'This advance has already been taken back from a salary. Cancel that salary first.', net_low:'The deductions are more than the salary.', pay_changed:'Something changed for this person. Check the amount and save again.',
-  cash_short:'The cash received is less than the total.', bad_date:'Check the joining date.',
+  old_bill:'Only the Superadmin can cancel a bill from an earlier day.', cash_short:'The cash received is less than the total.', bad_date:'Check the joining date.',
   offline:'No connection. Your bill is still here. Try again.', no_database:'The database isn’t connected yet.', bad_data:'That couldn’t be saved.', bad_order:'Something in this bill isn’t right. Check it and try again.' };
-const say = e => e.code==='not_on_menu' ? `${e.name_} is no longer on the menu. Remove it from the bill.` : SAY[e.code] || 'Something went wrong. Try again.';
+const say = e => e.code==='disc_limit' ? `Managers can give up to ${e.max}% off. Ask the owner for more.` : e.code==='not_on_menu' ? `${e.name_} is no longer on the menu. Remove it from the bill.` : SAY[e.code] || 'Something went wrong. Try again.';
 async function call(body){
   let r, j;
   try{ r = await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'same-origin',signal:AbortSignal.timeout(20000)}); j = await r.json(); }
   catch(e){ throw Object.assign(new Error('offline'),{code:'offline'}); }
   if(r.ok) return j;
   if(j.error==='signed_out' && me) gate();
-  throw Object.assign(new Error(j.error),{code:j.error,rates:j.rates,name_:j.name});
+  throw Object.assign(new Error(j.error),{code:j.error,rates:j.rates,max:j.max,name_:j.name});
 }
 let older=null, fetching=null, docs={}, rev=0, me=null, people={}, busy=null, again=false, open_; const subs=new Set(), signedIn=new Promise(r=>open_=r);
 const tell = paths => subs.forEach(s=>{ if(!paths || paths.some(s.hit)) s.run(); });
@@ -75,7 +75,7 @@ function gate(first){
   gateEl=document.createElement('div'); gateEl.id='gate'; gateEl.setAttribute('role','dialog'); gateEl.setAttribute('aria-label',first?'Set up archive.':'Sign in');
   gateEl.innerHTML=`<form>${logo}${first?`<p>Create the Superadmin account. This can only be done once.</p>${field('g-code','Setup code','name="code" autocomplete="off" autocapitalize="characters"')}${field('g-name','Your name','name="name" autocomplete="name" maxlength="60"')}${field('g-pass','Choose a password (10 or more characters)','name="password" type="password" minlength="10" autocomplete="new-password"')}`
     :`${field('g-email','Email','name="email" type="email" autocomplete="username" autocapitalize="none" inputmode="email"')}${field('g-pass','Password','name="password" type="password" autocomplete="current-password"')}`}
-    <p class="err" role="alert"></p><button class="btn primary" type="submit">${first?'Create account':'Sign in'}</button>${first?'':'<p>Forgot it? Ask the owner to set a new one.</p>'}</form>`;
+    <p class="err" role="alert"></p><button class="btn primary" type="submit">${first?'Create account':'Sign in'}</button>${first?'':'<p>Forgot it? Ask the owner to set a new one.</p>'}<p><a href="privacy.html" style="color:inherit">Privacy</a></p></form>`;
   document.body.append(gateEl);
   gateEl.addEventListener('click',e=>{ if(!e.target.closest('[data-show]')) return; const i=e.target.previousElementSibling, on=i.type==='password'; i.type=on?'text':'password'; e.target.textContent=on?'Hide':'Show'; });
   gateEl.querySelector('form').addEventListener('submit',async e=>{ e.preventDefault(); e.stopPropagation();

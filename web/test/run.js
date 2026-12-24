@@ -31,7 +31,7 @@ ok('bean', (await mgr({ do: 'charge', id: 'bill-cccccccc', order: ord([it('Bean 
 ok('bean needs price', (await mgr({ do: 'charge', id: 'bill-dddddddd', order: ord([it('Bean of Choice', 1, { rate: 0 })], 0) })).s === 400);
 await mgr({ do: 'put', path: 'products/' + menu.Mocha.pid, data: { ...menu.Mocha, pid: undefined, coldPrice: 330 } });
 ok('cold price', (await mgr({ do: 'charge', id: 'bill-eeeeeeee', order: ord([it('Mocha', 1, { note: 'Cold, No sugar' })], 347) })).doc.items[0].rate === 330);
-ok('cash change', (await mgr({ do: 'charge', id: 'bill-ffffffff', order: ord([it('Espresso')], 158, { tender: 'Cash', cashReceived: 500, discount: 50 }) })).doc.change === 342);
+ok('cash change', (await B({ do: 'charge', id: 'bill-ffffffff', order: ord([it('Espresso')], 158, { tender: 'Cash', cashReceived: 500, discount: 50 }) })).doc.change === 342);
 const many = await Promise.all(Array.from({ length: 12 }, (_, i) => (i % 2 ? mgr : B)({ do: 'charge', id: 'rush-0000000' + i, order: ord([it('Espresso')], 210) })));
 ok('rush: no shared bill numbers', new Set(many.map(m => m.doc?.no)).size === 12 && Math.max(...many.map(m => m.doc.no)) === 16);
 const P = 'orders/bill-aaaaaaaa';
@@ -54,7 +54,7 @@ const NG = 'config/store'; await B({ do: 'put', path: NG, data: { gstRate: 5, pr
 const cd = async (id, total, tender, x = {}) => (await mgr({ do: 'charge', id: 'card-' + id, order: ord([it('Espresso')], total, { tender, ...x }) }));
 let k = await cd('aaaaaaaa', 211, 'Debit card'); ok('debit 0.4% before GST, on the bill', k.doc?.total === 211 && k.doc.cardFee === .8 && k.doc.cardOnBill && k.doc.tax === 10 && k.doc.roundOff === .2);
 k = await cd('bbbbbbbb', 216, 'Credit card', { cardFee: 0 }); ok('credit 3% before GST, on the bill', k.doc?.total === 216 && k.doc.cardFee === 6 && k.doc.roundOff === 0);
-k = await cd('ffffffff', 162, 'Credit card', { discount: 50 }); ok('charge follows the discount', k.doc?.cardFee === 4.5 && k.doc.total === 162);
+k = await cd('ffffffff', 173, 'Credit card', { discount: 40 }); ok('charge follows the discount', k.doc?.cardFee === 4.8 && k.doc.total === 173);
 ok('charge cannot be skipped', (await cd('gggggggg', 210, 'Credit card')).error === 'price_changed'); ok('upi has no charge', !('cardFee' in (await cd('cccccccc', 210, 'UPI')).doc));
 await B({ do: 'put', path: NG, data: { gstRate: 5, prefix: 'AR', gstInclusive: true } }); k = await cd('dddddddd', 206, 'Credit card'); ok('prices with GST: charge on the part before GST', k.doc?.cardFee === 5.71 && k.doc.total === 206);
 await B({ do: 'put', path: NG, data: { gstRate: 5, prefix: 'AR', cardBy: 'shop' } }); k = await cd('eeeeeeee', 210, 'Debit card'); ok('shop can pay instead', k.doc?.total === 210 && k.doc.cardFee === .8 && !k.doc.cardOnBill);
@@ -72,6 +72,11 @@ ok('payroll cannot be deleted', (await B({ do: 'del', path: 'pay/p1' })).s === 4
 const ms = await mgr({ do: 'sync' }), md = await mgr({ do: 'sync', since: 1 }), bs = await B({ do: 'sync' }), priv = d => d[0].match(/^(emp|adv|pay)\//);
 ok('manager never receives payroll', !ms.docs.some(priv) && !md.docs.some(priv) && !JSON.stringify([ms, md]).includes('31000')); ok('owner does', bs.docs.filter(priv).length === 3);
 await pr('pay/p1', { status: 'cancelled' }); ok('cancelled month can be paid again', (await pr('pay/p3', pay({ advance: 5000, net: 24500 }))).doc?.net === 24500);
+/* what a manager may and may not do */
+const dd = (who, id, disc, total) => who({ do: 'charge', id, order: ord([it('Espresso')], total, { discount: disc }) });
+ok('manager discount within the limit', (await dd(mgr, 'disc-0000001', 40, 168)).doc?.total === 168); ok('manager discount over the limit', (y => y.error === 'disc_limit' && y.max === 20)(await dd(mgr, 'disc-0000002', 41, 167))); ok('owner has no limit', (await dd(B, 'disc-0000003', 200, 0)).doc?.total === 0);
+{ const { default: pg } = await import('pg'), db = new pg.Client(process.env.DATABASE_URL); await db.connect(); await db.query("update docs set data=data||'{\"day\":\"2026-01-05\"}' where path='orders/disc-0000001'"); await db.end(); }
+const stop_ = who => who({ do: 'put', path: 'orders/disc-0000001', data: { status: 'cancelled', made: false } }); ok('manager cannot cancel an old bill', (await stop_(mgr)).error === 'old_bill'); ok('owner can', (await stop_(B)).doc?.status === 'cancelled');
 /* what a tampered request must never do */
 const HTML = '<img src=x onerror=alert(1)>', buy = (id, x = {}) => mgr({ do: 'put', path: 'purchases/' + id, data: { vendor: 'Dairy', ref: '', at: '2026-01-05T05:00:00.000Z', day: '2026-01-05', items: [{ name: 'Milk', qty: 2, rate: 60, unit: 'l' }], total: 120, paid: 0, status: 'ordered', ...x } });
 ok('purchase saved', (await buy('t1')).doc?.total === 120); ok('purchase quantity must be a number', (await buy('t2', { items: [{ name: 'Milk', qty: HTML, rate: 1 }] })).s === 400); ok('purchase needs items', (await buy('t3', { items: undefined })).s === 400);
@@ -90,7 +95,7 @@ ok('no hashes leak', !JSON.stringify(list).includes('pass'));
 await B({ do: 'staff', op: 'active', id: mid, active: false }); ok('turned off: signed out at once', (await mgr({ do: 'sync' })).s === 401); ok('turned off: cannot sign in', (await mgr({ do: 'login', email: 'meena@example.com', password: 'manager-pw-1' })).s === 401);
 await B({ do: 'staff', op: 'active', id: mid, active: true }); await B({ do: 'staff', op: 'password', id: mid, password: 'brand-new-pw-2' }); ok('new password', (await mgr({ do: 'login', email: 'meena@example.com', password: 'brand-new-pw-2' })).s === 200);
 ok('own password needs current', (await mgr({ do: 'password', current: 'x', password: 'another-pw-33' })).error === 'wrong_current'); ok('own password', (await mgr({ do: 'password', current: 'brand-new-pw-2', password: 'another-pw-33' })).ok);
-ok('backup', (await B({ do: 'backup' })).docs.length === 49);
+ok('backup', (await B({ do: 'backup' })).docs.length === 51);
 const g = await Promise.all(Array.from({ length: 12 }, () => O({ do: 'login', email: 'meena@example.com', password: 'guess-guess' }))); ok('guessing locks', g.filter(x => x.s === 429).length >= 4); ok('locked even with right one', (await O({ do: 'login', email: 'meena@example.com', password: 'another-pw-33' })).s === 429); ok('others unaffected', (await O({ do: 'login', email: 'owner@example.com', password: pw })).s === 200);
 await mgr({ do: 'logout' }); ok('signed out', (await mgr({ do: 'sync' })).s === 401);
 console.log(`${n - bad} of ${n} checks passed`); server.close(); process.exit(bad ? 1 : 0);

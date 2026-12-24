@@ -12,5 +12,6 @@ adb shell input keyevent BACK; sleep 2
 adb shell cmd connectivity airplane-mode enable; sleep 3
 run 1; sleep 14; shot 5-offline-after-first-use
 adb shell pm clear $A; adb shell am start -n $A/.MainActivity; sleep 8; shot 6-offline-new
+adb shell cmd connectivity airplane-mode disable; sleep 30; shot 7-back-online-by-itself
 adb logcat -d | grep -E "AndroidRuntime|chromium|FATAL" | tail -40 > out/device-log.txt
 true

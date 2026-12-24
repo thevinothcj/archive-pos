@@ -197,7 +197,11 @@ public final class MainActivity extends Activity {
             return true;
         }
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-            if (r.isForMainFrame()) { failed = true; offline.setVisibility(View.VISIBLE); }
+            if (!r.isForMainFrame()) return;
+            failed = true;
+            offline.setVisibility(View.VISIBLE);
+            // keep trying quietly, so the counter opens by itself once the internet is back
+            v.postDelayed(() -> { if (failed && v == web) load(); }, 4000);
         }
         @Override public void onPageFinished(WebView v, String url) {
             if (!failed) offline.setVisibility(View.GONE);

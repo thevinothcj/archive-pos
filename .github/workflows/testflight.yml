@@ -1,0 +1,39 @@
+# Started by hand: Actions > Send to TestFlight > Run workflow. Needs four repository secrets, see README.
+name: Send to TestFlight
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+concurrency: { group: testflight }
+jobs:
+  upload:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Xcode 26, which Apple requires
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X"; xcodebuild -version
+      - name: Check the four secrets
+        env: { P8: "${{ secrets.ASC_KEY_P8 }}" }
+        run: |
+          for n in TEAM KEY_ID ISSUER P8; do [ -n "${!n}" ] || { echo "::error::A secret is missing: $n"; exit 1; }; done
+          umask 077; printf '%s\n' "$P8" > "$RUNNER_TEMP/key.p8"
+          grep -q "BEGIN PRIVATE KEY" "$RUNNER_TEMP/key.p8" || { echo "::error::ASC_KEY_P8 must hold the whole .p8 file, including its first and last lines"; exit 1; }
+      - name: Build and sign
+        run: |
+          xcodebuild archive -project ios/Archive.xcodeproj -scheme Archive -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/a.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+      - name: Upload to App Store Connect
+        run: |
+          cat > "$RUNNER_TEMP/o.plist" <<X
+          <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>signingStyle</key><string>automatic</string><key>teamID</key><string>$TEAM</string></dict></plist>
+          X
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/a.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/o.plist" -exportPath "$RUNNER_TEMP/x" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/key.p8"

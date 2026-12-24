@@ -27,3 +27,15 @@ There is no public sign-up. The Superadmin adds people under Settings > Staff.
 The tables are created by themselves on first use. Every push to `main` goes live.
 
 **Owner locked out?** Another Superadmin can set a new password. If there is none, it has to be reset in the database.
+
+## iPad and iPhone app
+
+`ios/` is a small native app around the live site. It adds printing, saving files and opening the delivery apps in Safari. Changes to the POS reach it without a new version.
+
+`Actions > Send to TestFlight > Run workflow` builds, signs and uploads it. A TestFlight version stops working after 90 days, so run it again before then. It needs an app with the bundle ID `com.thevinothcj.archivepos` in App Store Connect, and four repository secrets:
+
+| Secret | What it is |
+|---|---|
+| `APPLE_TEAM_ID` | Membership details on developer.apple.com |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID` | App Store Connect > Users and Access > Integrations > Team Keys |
+| `ASC_KEY_P8` | The whole text of the downloaded `.p8` file (key with Admin access) |

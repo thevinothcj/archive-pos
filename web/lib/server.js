@@ -127,11 +127,11 @@ async function price(q, me, o, cfg, { off, check, old } = {}) {
     return { pid: String(i.pid), name, qty, rate: app ? Math.round(rate * up) : Number(rate), note, bean, ...(adds.length && !app && { adds }) };
   });
   const sub = r2(lines.reduce((s, i) => s + i.qty * i.rate, 0)), dp = typeof o.discPct === 'number' && o.discPct > 0 && o.discPct <= 100 && !(old && old.discPct === o.discPct && old.subtotal === sub && old.discount === Number(o.discount)) ? o.discPct : null, disc = dp ? r2(sub * dp / 100) : r2(Math.min(Math.max(Number(o.discount) || 0, 0), sub)), net = r2(sub - disc), pct = app ? 0 : Number(cfg.gstRate) || 0, g = pct / 100;
-  /* takeaway packing, for each hot and each cold drink. GST applies to it; the discount and the card charge do not. A copy of the app from before packing sends none */
+  /* takeaway packing, for each hot and each cold drink. It is a flat amount: no GST, discount or card charge applies to it. A copy of the app from before packing sends none */
   const cups = [0, 0]; if (takeaway(o.type) && typeof o.pack === 'number' && !(old && old.pack === undefined && takeaway(old.type))) for (const l of lines) cups[isCold(l.note) || (Object.hasOwn(menu, l.pid) && COLD_ONLY(menu[l.pid])) ? 1 : 0] += l.qty;
-  const pack = r2(cups[0] * (Number(cfg.packHot) || 0) + cups[1] * (Number(cfg.packCold) || 0)), gstIn = n => g ? r2(n - n / (1 + g)) : 0, due = r2(net + pack);
-  const tax = cfg.gstInclusive ? gstIn(due) : r2(due * g), gross = cfg.gstInclusive ? due : due + tax, same = old && old.tender === o.tender && old.cardPct !== undefined;
-  const card = !app && Object.hasOwn(CARDS, o.tender), cardPct = card ? (same ? old.cardPct : Number(cfg[CARDS[o.tender]]) || 0) : 0, onBill = card && (same ? !!old.cardOnBill : cfg.cardBy !== 'shop'), fee = r2((cfg.gstInclusive ? net - gstIn(net) : net) * cardPct / 100), extra = onBill ? fee : 0, total = Math.round(gross + extra);
+  const pack = r2(cups[0] * (Number(cfg.packHot) || 0) + cups[1] * (Number(cfg.packCold) || 0));
+  const tax = cfg.gstInclusive ? (g ? r2(net - net / (1 + g)) : 0) : r2(net * g), gross = r2(net + pack + (cfg.gstInclusive ? 0 : tax)), same = old && old.tender === o.tender && old.cardPct !== undefined;
+  const card = !app && Object.hasOwn(CARDS, o.tender), cardPct = card ? (same ? old.cardPct : Number(cfg[CARDS[o.tender]]) || 0) : 0, onBill = card && (same ? !!old.cardOnBill : cfg.cardBy !== 'shop'), fee = r2((cfg.gstInclusive ? net - tax : net) * cardPct / 100), extra = onBill ? fee : 0, total = Math.round(gross + extra);
   /* a manager can only discount up to the owner's limit. A bigger discount the owner already gave on this bill can stay, but not grow */
   const over = me.role !== 'superadmin' && disc > r2(sub * (Number(cfg.maxDisc) || 0) / 100) && !(old?.subtotal && disc <= old.discount / old.subtotal * sub + sub * .0001 + .01); if (over && off) check.add('discount');
   else if (over) throw new Stop(403, 'disc_limit', { max: Number(cfg.maxDisc) || 0 });

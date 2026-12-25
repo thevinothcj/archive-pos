@@ -332,18 +332,21 @@ main.till{padding:0;overflow:hidden;display:flex;flex-direction:column;height:ca
 .keys{flex:none;background:#fff;border-radius:22px 22px 0 0;padding:2px 10px 10px;box-shadow:0 -5px 18px rgba(0,0,0,.09);min-height:0}
 .kt{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);gap:4px;overflow-x:auto;scrollbar-width:none}.kt::-webkit-scrollbar{display:none}
 .kt button{min-height:48px;padding:0 6px;font-weight:600;font-size:clamp(13px,3.75vw,16px);color:#666;white-space:nowrap}.kt [aria-pressed=true]{color:#000;box-shadow:inset 0 -3px #000}
-.kg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-top:9px;align-content:start;grid-auto-rows:minmax(58px,calc((100% - 30px)/4));height:clamp(262px,37dvh,320px);overflow-y:auto}
+.ks{padding-top:10px}.ks .inp{min-height:46px;font-size:16px;padding-left:44px;padding-right:46px;border-radius:13px}.ks svg{top:calc(50% + 5px);left:15px}.ks button{position:absolute;right:1px;top:11px;width:44px;height:44px;display:grid;place-items:center}.ks button svg{position:static;transform:none;color:#000}
+/* while searching on a phone the bill steps aside, so the drinks found are above the keyboard */
+@media(max-width:899px){.till:has(#k-q:focus) .slot,.till:has(#k-q:not(:placeholder-shown)) .slot{display:none}.till:has(#k-q:focus) .keys,.till:has(#k-q:not(:placeholder-shown)) .keys{border-radius:0;box-shadow:none;flex:1}}
+.kg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-top:9px;align-content:start;grid-auto-rows:minmax(68px,auto);height:clamp(216px,31dvh,292px);overflow-y:auto}
 .kb{border-radius:15px;background:#f1f1f1;color:#000;box-shadow:inset 0 -3px rgba(0,0,0,.13);padding:9px 10px 11px;display:flex;flex-direction:column;justify-content:space-between;gap:3px;text-align:left;font-weight:600;font-size:clamp(13px,3.7vw,16px);line-height:1.08;letter-spacing:-.01em;position:relative;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .kb small{font:500 13px/1 var(--f-mono);letter-spacing:0}.kb:active{transform:translateY(3px);box-shadow:none}.kb.on{background:#000;color:#fff}.kb i{position:absolute;right:8px;bottom:9px;font:600 15px/1 var(--f-mono)}
 .payt{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}.payt button{min-height:54px;border:1.5px solid #ccc;border-radius:14px;font-weight:600;font-size:16px}.payt [aria-pressed=true]{background:#000;color:#fff;border-color:#000}
 .modal .tot{font-size:16px}.modal .tot.grand{font-size:26px}
 .receipt .tot{gap:10px}.receipt .tot .num{white-space:nowrap}.me-facts{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;text-align:left}.me-facts>div{border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:3px}.me-facts :is(span,small){color:var(--muted);font-size:13px}.seg.big button{min-height:54px;font-size:16px}.payt.two button{line-height:1.2;text-align:center}.payt small{display:block;font-size:12px;font-weight:500;opacity:.75}.cardnote{font-size:14px;color:var(--muted);text-align:center}.co-f{border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--surface);padding-block:12px;flex-direction:row;gap:8px}.co-f .btn{flex:1;min-height:58px;font-size:16px;padding-inline:8px}.co-f .primary{font-size:18px}.pm{display:flex;align-items:center;gap:10px;margin-bottom:16px}.pm b{min-width:140px;text-align:center}
 @media (max-width:899px){.paper.has>.lg{display:none}.paper.has{padding:13px 14px 12px}.paper.has .lines{border-top:0}.ft{flex:none;display:flex;align-items:center;gap:14px}.pf{order:-1;padding-top:0}.pf b{display:none}.sum{flex:1;padding-top:5px;font-size:13px}.sum .gt,.sum .ro{display:none}.slot::before{margin-top:10px}}
-@media (max-height:660px) and (max-width:899px){.kg{grid-auto-rows:60px;height:172px}}
+@media (max-height:660px) and (max-width:899px){.kg{grid-auto-rows:68px;height:160px}}
 @media (min-width:600px){.kg{grid-template-columns:repeat(4,minmax(0,1fr))}.slot{width:100%;max-width:560px;margin-inline:auto}}
 @media (min-width:900px){
   main.till{height:100vh;display:grid;grid-template-columns:370px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
-  .till .strip{grid-column:1/-1}.keys{grid-row:2;grid-column:2;border-radius:0;box-shadow:none;overflow-y:auto;padding:4px 24px 30px}.kt{display:none}
+  .till .strip{grid-column:1/-1}.keys{grid-row:2;grid-column:2;border-radius:0;box-shadow:none;overflow-y:auto;padding:4px 24px 30px}.kt{display:none}.ks{max-width:460px;padding-top:12px}.ks svg{top:calc(50% + 6px)}.ks button{top:13px}
   .keys h2{font:400 28px/1 var(--f-display);letter-spacing:-.03em;margin:22px 0 2px}.kg{height:auto;overflow:visible;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));grid-auto-rows:88px;gap:10px}.kb{font-size:17px;padding:13px 13px 15px}.kb small{font-size:15px}
   .slot{grid-row:2;grid-column:1;padding-bottom:20px}}
 
@@ -505,7 +508,7 @@ const DEFAULT_CFG = {
   name:'archive.', tagline:'', address:'',
   fssai:'', gstin:'', phone:'', email:'',
   gstRate:5, gstInclusive:false, prefix:'ARC', footer:'Thank you. See you tomorrow.',
-  orderTypes:['Dine-in','Takeaway','Delivery'], tenders:['UPI','Card'], onlineUp:0, debitPct:.4, creditPct:3, cardBy:'customer', maxDisc:15
+  orderTypes:['Dine-in','Takeaway','Delivery'], tenders:['UPI','Card'], onlineUp:0, debitPct:.4, creditPct:3, cardBy:'customer', maxDisc:15, shotPrice:60, oatPrice:80, packHot:12, packCold:14
 };
 const PRN='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z"/></svg>';
 /* Dine-in and Takeaway are always offered, whatever else is in Settings */
@@ -528,7 +531,7 @@ const resetType=()=>{ if(S.edit) return; S.ref=''; S.card=''; if(onApp()) S.otyp
 const S = {
   db:null, user:null, me:null, admin:false, write:true, live:false,
   cfg:{...DEFAULT_CFG}, products:[], orders:[], parked:[], materials:[], purchases:[], expenses:[], exp:false, pics:{},
-  view: ls.get('archive.view','pos'), cat:'All', q:'',
+  view: ls.get('archive.view','pos'), cat:'', kQ:'',
   cart:[], cust:{name:'',phone:''}, otype:null, tender:'UPI', card:'', emps:[], advs:[], pays:[], pmonth:'', disc:'', dep:'', ref:'', seats:[], paid:'',
   oDay: today(), oFilter:'all', oQ:'',
   aRange:'today', invQ:'', purQ:'', setPane:null, modal:null, peopleNames:{}
@@ -603,14 +606,14 @@ const pctOf = o => o.discPct!=null ? String(o.discPct) : o.discount&&o.subtotal 
 function totals(items, discount, tender){
   const c = rules(), sub = r2(items.reduce((s,i)=>s + i.qty*i.rate, 0));
   const disc = asWas(discount,sub) ? S.edit.disc : r2(sub*Math.min(Math.max(Number(discount)||0,0),100)/100);
-  const taxable = sub - disc;
+  const drinks = r2(sub - disc), {pack,cups} = packing(items), taxable = r2(drinks + pack);
   const rate = onApp()?0:(Number(c.gstRate)||0)/100;
   let tax, gross;
   if(c.gstInclusive){ tax = rate ? r2(taxable - taxable/(1+rate)) : 0; gross = taxable; }
   else { tax = r2(taxable*rate); gross = taxable + tax; }
-  const kind = !onApp() && ['Debit card','Credit card'].includes(tender) ? tender : '', pct = kind ? cardPct(kind) : 0, onBill = !!kind && (S.edit?.tender===kind ? S.edit.onBill : c.cardBy!=='shop'), fee = r2((c.gstInclusive?taxable-tax:taxable)*pct/100);
+  const kind = !onApp() && ['Debit card','Credit card'].includes(tender) ? tender : '', pct = kind ? cardPct(kind) : 0, onBill = !!kind && (S.edit?.tender===kind ? S.edit.onBill : c.cardBy!=='shop'), fee = r2((c.gstInclusive&&rate?drinks-r2(drinks-drinks/(1+rate)):drinks)*pct/100);
   const extra = onBill ? fee : 0, total = Math.round(gross+extra);
-  return { sub, disc:r2(disc), tax, roundOff:r2(total-gross-extra), total, pct, onBill, fee };
+  return { sub, disc:r2(disc), pack, cups, tax, roundOff:r2(total-gross-extra), total, pct, onBill, fee };
 }
 
 const due = total => Math.max(0, r2(total-(Number(S.dep)||0)));
@@ -618,13 +621,25 @@ const due = total => Math.max(0, r2(total-(Number(S.dep)||0)));
 const openPrice = p => p.price===null || p.price===undefined || p.price==='';
 const priceText = p => openPrice(p) ? 'As per selection' : inr(p.price);
 const CLASH = {Hot:['Cold','Extra hot'],Cold:['Hot','Extra hot'],'Extra hot':['Hot','Cold'],'Less sweet':['No sugar'],'No sugar':['Less sweet']};
-const MODS = ['Hot','Cold','Extra hot','Less sweet','No sugar'];
+/* extras cost more. The owner chooses which drinks can have them, and the prices */
+const XTRA = {'Extra shot':['shot','shotPrice'],'Oat milk':['oat','oatPrice']}, xPrice = x => Number(S.cfg[XTRA[x][1]])||0;
+const addsOf = (p,note) => { const n=(note||'').split(', '); return Object.keys(XTRA).filter(x=>n.includes(x) && p?.[XTRA[x][0]]===true).map(x=>[x,xPrice(x)]); }, xSum = (p,note) => addsOf(p,note).reduce((s,x)=>s+x[1],0);
+const noteX = i => (i.note||'').split(', ').map(n=>{ const a=(i.adds||[]).find(x=>x[0]===n); return a&&a[1]?`${esc(n)} <span style="white-space:nowrap">+${inr(a[1],a[1]%1?2:0)}</span>`:esc(n); }).join(', ');
+const takeaway = t => /^take\s*-?\s*away$/i.test(String(t||'').trim());
+/* takeaway packing: so much for each hot drink and each cold one. A bill from before packing is not charged for it when it is edited */
+function packing(items){
+  if(!takeaway(S.otype) || (S.edit?.noPack && takeaway(S.edit.type))) return {pack:0,cups:[0,0]};
+  const cups=[0,0]; items.forEach(i=>{ const p=S.products.find(x=>x.id===i.pid); cups[(i.note||'').split(', ').includes('Cold')||(p&&p.temp==='cold')?1:0]+=i.qty; });
+  return {pack:r2(cups[0]*(Number(S.cfg.packHot)||0)+cups[1]*(Number(S.cfg.packCold)||0)),cups};
+}
+const packText = c => c ? ` (${[c[0]?c[0]+' hot':'',c[1]?c[1]+' cold':''].filter(Boolean).join(', ')})` : '';
+const MODS = ['Hot','Cold','Extra hot','Less sweet','No sugar','Extra shot','Oat milk'];
 /* how a drink is served: 'both' asks at the counter, 'hot' and 'cold' never do. Starting guess for drinks with nothing saved */
 const SERVED = {Espresso:'hot',Cortado:'hot','Hot Chocolate':'hot','Espresso Tonic':'cold'};
 const served = p => (p && p.temp) || SERVED[p?.name] || 'both';
 const hasCold = p => p.coldPrice!=null && p.coldPrice!=='' ;
 const rateFor = (p,cold) => Number(cold && hasCold(p) ? p.coldPrice : p.price);
-const modsFor = p => MODS.filter(x => served(p)==='both' || !(x==='Hot'||x==='Cold'||(x==='Extra hot'&&served(p)==='cold')));
+const modsFor = p => MODS.filter(x => XTRA[x] ? p?.[XTRA[x][0]]===true : served(p)==='both' || !(x==='Hot'||x==='Cold'||(x==='Extra hot'&&served(p)==='cold')));
 function flipMod(p,has,v){
   const both = served(p)==='both';
   if(has.includes(v)){ if(both && (v==='Hot'||v==='Cold')) return has; has=has.filter(x=>x!==v); if(both && v==='Extra hot') has=[...has,'Hot']; }
@@ -636,7 +651,7 @@ function putDrink(p,temp){
   const note=temp||'', rate=rateFor(p,temp==='Cold'), ex=S.cart.find(i=>i.pid===p.id && i.rate===rate && i.name===p.name && (i.note||'')===note);
   if(ex) ex.qty++; else { S.cart.push({pid:p.id,name:p.name,rate,qty:1,note,bean:''}); S.fresh=S.cart.length-1; }
 }
-const beans = pid => { const seen={}, out=[]; for(const o of S.orders) for(const i of o.items) if(i.pid===pid && i.bean && !seen[i.bean]){ seen[i.bean]=1; out.push({bean:i.bean,rate:i.rate}); } return out.slice(0,5); };
+const beans = pid => { const seen={}, out=[]; for(const o of S.orders) for(const i of o.items) if(i.pid===pid && i.bean && !seen[i.bean]){ seen[i.bean]=1; out.push({bean:i.bean,rate:r2(i.rate-(i.adds||[]).reduce((s,x)=>s+x[1],0))}); } return out.slice(0,5); };
 const vegDot = p => p.veg===undefined ? '' : `<i class="veg ${p.veg?'':'n'}" title="${p.veg?'Veg':'Non-veg'}"></i>`;
 const waiting = () => S.orders.filter(o=>o.day===today() && o.status!=='cancelled' && !o.made).reverse();
 const ticket = o => `<div class="ticket"><div class="top">${esc(o.customer?.name||'#'+pad(o.no,4))}<span>${tfmt(o.at)}</span></div><ul>${o.items.map(i=>`<li>${esc(i.qty)} × ${esc(i.name)}${i.note?`<em>${esc(i.note)}</em>`:''}</li>`).join('')}</ul><button data-act="made" data-id="${esc(o.id)}" ${S.write?'':'disabled'}>Ready</button></div>`;
@@ -671,17 +686,20 @@ function render(){
 const wide = matchMedia('(min-width:900px)'); wide.addEventListener('change',()=>render());
 function vPos(){
   const active = S.products.filter(p => p.active !== false), cats = [...new Set(active.map(p => p.category || 'General'))];
-  if(!cats.includes(S.cat)) S.cat = cats[0]||'';
+  if(!cats.includes(S.cat)) S.cat = ''; /* '' is All */
   const inCart = {}; S.cart.forEach(i => inCart[i.pid] = (inCart[i.pid]||0) + i.qty);
   const bill = cartNow(), t = totals(bill, S.disc), short = c => c.replace(/^The /,'');
-  const keys = c => `<div class="kg">${active.filter(p=>(p.category||'General')===c).map(p=>`<button class="kb ${inCart[p.id]?'on':''}" data-act="quick" data-id="${esc(p.id)}"><span>${vegDot(p)}${esc(p.name)}</span><small>${openPrice(p)?'Ask price':inr(p.price)}</small>${inCart[p.id]?`<i>×${inCart[p.id]}</i>`:''}</button>`).join('')}</div>`;
+  const find = S.kQ.trim().toLowerCase().split(/\s+/).filter(Boolean), hits = active.filter(p=>{ const n=p.name.toLowerCase(); return find.every(w=>n.includes(w)); });
+  const box = `<div class="search ks">${I.search}<input class="inp" id="k-q" type="text" enterkeyhint="search" aria-label="Search drinks" placeholder="Search a drink" value="${esc(S.kQ)}" data-in="kq" autocomplete="off" autocorrect="off" spellcheck="false">${S.kQ?`<button data-act="kqx" aria-label="Clear search">${I.x}</button>`:''}</div>`;
+  const found = () => hits.length?keys(hits):`<div class="none">No drink called “${esc(S.kQ.trim())}”</div>`;
+  const keys = c => `<div class="kg">${(Array.isArray(c)?c:active.filter(p=>!c||(p.category||'General')===c)).map(p=>`<button class="kb ${inCart[p.id]?'on':''}" data-act="quick" data-id="${esc(p.id)}"><span>${vegDot(p)}${esc(p.name)}</span><small>${openPrice(p)?'Ask price':inr(p.price)}</small>${inCart[p.id]?`<i>×${inCart[p.id]}</i>`:''}</button>`).join('')}</div>`;
   const line = (i,ix) => `<div class="ln ${S.fresh===ix?'new':''}"><button data-act="dec" data-ix="${ix}" aria-label="Remove one ${esc(i.name)}">−</button><span class="qn">${esc(i.qty)}</span><button data-act="inc" data-ix="${ix}" aria-label="Add one ${esc(i.name)}">+</button><button class="nm" data-act="line" data-ix="${ix}" aria-label="Options for ${esc(i.name)}">${esc(i.name)}<small>${esc(i.note||'Add note')}</small></button><span>${inr(i.qty*i.rate)}</span><button class="rm" data-act="rmline" data-ix="${ix}" aria-label="Delete ${esc(i.name)} from the bill"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13M10 11v5M14 11v5"/></svg></button></div>`;
   const slot = `<div class="slot"><div class="paper ${S.cart.length?'has':''}">${S.edit?`<div class="edb" role="status"><b>Editing bill #${pad(S.edit.no,4)}</b><button data-act="editstop">Stop editing</button></div>`:`<div class="lg">${I.logo}</div>`}<div class="lines">${S.cart.length?bill.map(line).join(''):`<div class="none">${S.edit?'Tap a drink to add it. To remove the whole bill, stop editing and cancel it.':'Tap a drink to start the bill'}</div>`}</div>
-      ${S.cart.length?`<div class="ft"><div class="sum"><div><span>Subtotal</span><span>${inr(t.sub,2)}</span></div>${t.disc?`<div><span>Discount ${esc(Number(S.disc))}%</span><span>−${inr(t.disc,2)}</span></div>`:''}${onApp()?`<div><span>GST</span><span>Paid by ${S.otype}</span></div>`:Number(rules().gstRate)?`<div><span>GST ${rules().gstRate}%${rules().gstInclusive?' (included)':''}</span><span>${inr(t.tax,2)}</span></div>`:''}${t.roundOff?`<div class="ro"><span>Round off</span><span>${t.roundOff<0?'−':''}${inr(Math.abs(t.roundOff),2)}</span></div>`:''}<div class="gt"><span>Total</span><span>${inr(t.total)}</span></div></div><div class="pf">${onApp()?`<b>${S.otype}</b>`:''}${S.edit?'':'<button data-act="park">Park</button><button data-act="clear">Clear</button>'}</div></div>`:''}</div>
+      ${S.cart.length?`<div class="ft"><div class="sum"><div><span>Subtotal</span><span>${inr(t.sub,2)}</span></div>${t.disc?`<div><span>Discount ${esc(Number(S.disc))}%</span><span>−${inr(t.disc,2)}</span></div>`:''}${t.pack?`<div><span>Takeaway packing${packText(t.cups)}</span><span>${inr(t.pack,2)}</span></div>`:''}${onApp()?`<div><span>GST</span><span>Paid by ${S.otype}</span></div>`:Number(rules().gstRate)?`<div><span>GST ${rules().gstRate}%${rules().gstInclusive?' (included)':''}</span><span>${inr(t.tax,2)}</span></div>`:''}${t.roundOff?`<div class="ro"><span>Round off</span><span>${t.roundOff<0?'−':''}${inr(Math.abs(t.roundOff),2)}</span></div>`:''}<div class="gt"><span>Total</span><span>${inr(t.total)}</span></div></div><div class="pf">${onApp()?`<b>${S.otype}</b>`:''}${S.edit?'':'<button data-act="park">Park</button><button data-act="clear">Clear</button>'}</div></div>`:''}</div>
     <div class="gap"></div>${S.cart.length?`<button class="co" data-act="checkout"><span>${S.edit?'Review changes':'Checkout'}</span><span class="num">${inr(t.total)}</span></button>`:''}</div>`;
   const pad_ = !active.length ? `<div class="keys"><div class="empty"><b>No drinks yet</b><span>${S.owner?'Add what you sell, with prices, and it shows up here.':'Ask the owner to add the menu.'}</span>${S.owner?`<button class="btn primary" data-act="prodnew">${I.plus}Add first drink</button>`:''}</div></div>`
-    : wide.matches ? `<div class="keys">${cats.map(c=>`<h2>${esc(c)}</h2>${keys(c)}`).join('')}</div>`
-    : `<div class="keys"><div class="kt">${cats.map(c=>`<button data-act="cat" data-v="${esc(c)}" aria-pressed="${S.cat===c}">${esc(short(c))}</button>`).join('')}</div>${keys(S.cat)}</div>`;
+    : wide.matches ? `<div class="keys">${box}${find.length?found():cats.map(c=>`<h2>${esc(c)}</h2>${keys(c)}`).join('')}</div>`
+    : `<div class="keys">${box}<div class="kt">${['',...cats].map(c=>`<button data-act="cat" data-v="${esc(c)}" aria-pressed="${!find.length&&S.cat===c}">${esc(c?short(c):'All')}</button>`).join('')}</div>${find.length?found():keys(S.cat)}</div>`;
   return strip()+slot+pad_;
 }
 function vCheckout(){
@@ -695,6 +713,7 @@ function vCheckout(){
       <div class="row2"><div class="field"><label for="c-name">Customer</label><input class="inp" id="c-name" placeholder="Walk-in" value="${esc(S.cust.name)}" data-in="cname" autocomplete="off"></div><div class="field"><label for="c-phone">Phone</label><input class="inp" id="c-phone" placeholder="+91" inputmode="tel" value="${esc(S.cust.phone)}" data-in="cphone" autocomplete="off"></div></div>
       <div class="tot"><span>Subtotal</span><span class="num">${inr(t.sub,2)}</span></div>
       <div class="tot" style="align-items:center"><label for="c-disc">Discount (%)${S.owner?'':`<small style="display:block;font-size:13px;color:var(--muted)">Up to ${Number(S.cfg.maxDisc)||0}%</small>`}</label><span style="display:flex;align-items:center;gap:12px">${t.disc?`<span class="num">−${inr(t.disc,2)}</span>`:''}<input class="inp num" id="c-disc" style="width:90px;text-align:right" inputmode="decimal" value="${esc(S.disc)}" data-in="disc" placeholder="0"></span></div>
+      ${t.pack?`<div class="tot"><span>Takeaway packing${packText(t.cups)}</span><span class="num">${inr(t.pack,2)}</span></div>`:''}
       ${pay?`<div class="tot"><span>GST ${pay}%${rules().gstInclusive?' (included)':''}</span><span class="num">${inr(t.tax,2)}</span></div>`:''}
       ${t.onBill?`<div class="tot"><span>Card charge ${t.pct}%</span><span class="num">${inr(t.fee,2)}</span></div>`:''}
       ${t.roundOff?`<div class="tot"><span>Round off</span><span class="num">${t.roundOff<0?'−':''}${inr(Math.abs(t.roundOff),2)}</span></div>`:''}
@@ -710,8 +729,8 @@ function vCheckout(){
 function vLine(m){
   const i = S.cart[m.ix], has = (i.note||'').split(', ').filter(Boolean), free = has.filter(x=>!MODS.includes(x)).join(', ');
   return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><div><h3 id="mh">${esc(i.name)}</h3><p>${i.qty>1?`Applies to all ${i.qty}`:inr(i.rate)}</p></div><button class="x" data-act="linedone" aria-label="Close">${I.x}</button></div>
-    <div class="m-body">${i.qty>1?`<button class="btn" data-act="linesplit">Change only one of these</button>`:''}<div class="eyebrow">How they want it</div><div class="mods">${modsFor(S.products.find(x=>x.id===i.pid)).map(x=>`<button class="chip" data-act="linemod" data-v="${x}" aria-pressed="${has.includes(x)}">${x}</button>`).join('')}</div>
-    <div class="field"><label for="l-note">Note</label><input class="inp" id="l-note" value="${esc(free)}" placeholder="e.g. allergy, extra shot, oat milk" autocomplete="off"></div></div>
+    <div class="m-body">${i.qty>1?`<button class="btn" data-act="linesplit">Change only one of these</button>`:''}<div class="eyebrow">How they want it</div><div class="mods">${modsFor(S.products.find(x=>x.id===i.pid)).map(x=>`<button class="chip" data-act="linemod" data-v="${x}" aria-pressed="${has.includes(x)}">${x}${XTRA[x]?` +${inr(xPrice(x),xPrice(x)%1?2:0)}`:''}</button>`).join('')}</div>
+    <div class="field"><label for="l-note">Note</label><input class="inp" id="l-note" value="${esc(free)}" placeholder="e.g. allergy, less ice" autocomplete="off"></div></div>
     <div class="m-foot"><button class="btn primary" data-act="linedone" style="flex:1;min-height:54px;font-size:17px">Done</button></div></div>`;
 }
 
@@ -940,7 +959,7 @@ function vStaff(){
   if(!S.staff){ S.staff=[]; ARCHIVE.staff({op:'list'}).then(l=>{S.staff=l;render();}).catch(()=>{S.staff=null;S.setPane=null;render();toast('Could not load staff. Try again.');}); }
   return `<div class="page-head"><div><button class="btn sm ghost" data-act="setpane" data-v="" style="padding-left:0">‹ Settings</button><h1 class="h-page">Staff</h1><div class="sub">Only people listed here can sign in.</div></div><button class="btn primary" data-act="staffnew">${I.plus}Add person</button></div>
   <div class="settings-list">${S.staff.map(p=>`<button class="set-item" data-act="staffopen" data-id="${esc(p.id)}"><span class="ic" style="border-radius:50%;background:${p.active?'#000':'#e4e4e4'};color:${p.active?'#fff':'#555'};font-weight:700">${esc(p.name.trim()[0].toUpperCase())}</span><span style="flex:1;overflow-wrap:anywhere"><b>${esc(p.name)}${p.id===S.me.id?' (you)':''}</b><span>${p.title?esc(p.title)+' · ':''}${p.role==='superadmin'?'Superadmin':'Manager'}${p.active?'':' · turned off'} · ${esc(p.email)}</span></span>›</button>`).join('')||'<div class="empty">Loading…</div>'}</div>
-  <div class="panel" style="margin-top:20px;color:var(--muted)"><b style="color:var(--fg)">What each can do</b><p style="margin:8px 0 0">Managers take orders, cancel the day’s bills, give discounts up to your limit, hide drinks that run out, and handle stock and reports. The Superadmin can also change the menu and prices, staff, store details and GST, and download backups.</p></div>`;
+  <div class="panel" style="margin-top:20px;color:var(--muted)"><b style="color:var(--fg)">What each can do</b><p style="margin:8px 0 0">Managers take orders, edit or cancel a bill for 15 minutes, give discounts up to your limit, hide drinks that run out, and handle stock and reports. The Superadmin can also change the menu and prices, staff, store details and GST, and download backups.</p></div>`;
 }
 function vStaffForm(m){
   const p = m.id && S.staff.find(x=>x.id===m.id);
@@ -997,6 +1016,7 @@ function vSettings(){
       <div class="field"><label for="s-prefix">Bill number prefix</label><input class="inp" id="s-prefix" name="prefix" value="${esc(c.prefix)}" ${ro?'disabled':''}></div>
       <div class="field"><label for="s-up">Swiggy and Zomato prices higher by (%)</label><input class="inp num" id="s-up" name="onlineUp" inputmode="decimal" value="${esc(c.onlineUp)}" ${ro?'disabled':''}></div>
     </div>
+    <div class="form-grid">${[['shot','shotPrice','Extra shot (₹)'],['oat','oatPrice','Oat milk (₹)'],['ph','packHot','Takeaway packing, each hot drink (₹)'],['pc','packCold','Takeaway packing, each cold drink (₹)']].map(([i,k,l])=>`<div class="field"><label for="s-${i}">${l}</label><input class="inp num" id="s-${i}" name="${k}" inputmode="decimal" value="${esc(c[k])}" ${ro?'disabled':''}></div>`).join('')}</div>
     <div class="form-grid"><div class="field"><label for="s-maxd">Largest discount a manager can give (%)</label><input class="inp num" id="s-maxd" name="maxDisc" inputmode="decimal" value="${esc(c.maxDisc)}" ${ro?'disabled':''}></div></div>
     <div class="form-grid">
       <div class="field"><label for="s-types">Order types (comma separated)</label><input class="inp" id="s-types" name="orderTypes" value="${esc(c.orderTypes.join(', '))}" ${ro?'disabled':''}></div>
@@ -1049,14 +1069,15 @@ function renderModal(){
   }
   if(m.kind==='pick'){ /* nothing is on the bill until Add is pressed */
     const p = S.products.find(x=>x.id===m.id); if(!p){ closeModal(); return; }
-    const open_ = openPrice(p), all = modsFor(p), hc = served(p)==='both'?all.filter(x=>x==='Hot'||x==='Cold'):[], more = all.filter(x=>!hc.includes(x)), has = m.mods||[], up = onApp()?1+(Number(S.cfg.onlineUp)||0)/100:1;
-    const each = c => Math.round(rateFor(p,c)*up*100)/100, one = up>1?Math.round(rateFor(p,has.includes('Cold'))*up):each(has.includes('Cold')), chip = x=>`<button class="chip" data-act="mod" data-v="${x}" aria-pressed="${has.includes(x)}">${x}</button>`;
+    const open_ = openPrice(p), all = modsFor(p), hc = served(p)==='both'?all.filter(x=>x==='Hot'||x==='Cold'):[], more = all.filter(x=>!hc.includes(x)&&!XTRA[x]), ext = all.filter(x=>XTRA[x]), has = m.mods||[], add = xSum(p,has.join(', ')), up = onApp()?1+(Number(S.cfg.onlineUp)||0)/100:1;
+    const each = c => Math.round((rateFor(p,c)+add)*up*100)/100, one = up>1?Math.round((rateFor(p,has.includes('Cold'))+add)*up):each(has.includes('Cold')), chip = x=>`<button class="chip" data-act="mod" data-v="${x}" aria-pressed="${has.includes(x)}">${x}</button>`;
     h = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="m-head"><div><h3 id="mh">${esc(p.name)}</h3>${p.desc?`<p>${esc(p.desc)}</p>`:''}</div><button class="x" data-act="mclose" aria-label="Close without adding">${I.x}</button></div>
       <div class="m-body">${open_?`<div class="form-grid"><div class="field"><label for="m-bean">Bean</label><input class="inp" id="m-bean" placeholder="Which bean today" autocomplete="off" data-autofocus></div><div class="field"><label for="m-price">Price (₹)</label><input class="inp num" id="m-price" inputmode="decimal" autocomplete="off"></div></div>${beans(p.id).length?`<div class="mods">${beans(p.id).map((b,i)=>`<button class="chip" data-act="bean" data-v="${i}">${esc(b.bean)} · ${inr(b.rate)}</button>`).join('')}</div>`:''}`:''}
       ${hc.length?`<div class="eyebrow">Hot or cold</div><div class="seg big" role="group" aria-label="Hot or cold">${hc.map(x=>`<button data-act="mod" data-v="${x}" aria-pressed="${has.includes(x)}">${x}${!open_&&hasCold(p)?` · ${inr(rateFor(p,x==='Cold'))}`:''}</button>`).join('')}</div>`:''}
       ${more.length?`<div class="eyebrow">How they want it</div><div class="mods">${more.map(chip).join('')}</div>`:''}
+      ${ext.length?`<div class="eyebrow">Add extras</div><div class="payt two" role="group" aria-label="Extras">${ext.map(x=>`<button data-act="mod" data-v="${x}" aria-pressed="${has.includes(x)}">${x}<small>+${inr(xPrice(x),xPrice(x)%1?2:0)}</small></button>`).join('')}</div>`:''}
       <div class="eyebrow">Quantity</div><div class="qty-big"><button data-act="mq" data-v="-1" aria-label="Less" ${m.qty<2?'disabled':''}>−</button><span aria-live="polite">${m.qty}</span><button class="plus" data-act="mq" data-v="1" aria-label="More">+</button></div>
-      <div class="field"><label for="m-note">Note</label><input class="inp" id="m-note" placeholder="e.g. allergy, extra shot, oat milk" value="${esc(m.note||'')}" autocomplete="off"></div></div>
+      <div class="field"><label for="m-note">Note</label><input class="inp" id="m-note" placeholder="e.g. allergy, less ice" value="${esc(m.note||'')}" autocomplete="off"></div></div>
       <div class="m-body" style="border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--surface);padding-block:12px"><button class="btn primary" style="min-height:58px;font-size:18px" data-act="addcart" ${open_?'':'data-autofocus'}>Add to bill${open_?'':' · '+inr(one*m.qty)}</button></div></div>`;
   }
   if(m.kind==='receipt'){
@@ -1085,6 +1106,7 @@ function renderModal(){
       <div class="field"><label for="p-desc">Description (optional)</label><input class="inp" id="p-desc" name="desc" value="${esc(p.desc||'')}"></div>
       <div class="field"><label for="p-temp">Served</label><select class="inp" id="p-temp" name="temp">${[['both','Hot or cold (ask)'],['hot','Hot only'],['cold','Cold only']].map(([v,l])=>`<option value="${v}" ${served(p)===v?'selected':''}>${l}</option>`).join('')}</select></div>
       <div class="field"><label for="p-cold">Cold price (₹). Blank = same</label><input class="inp num" id="p-cold" name="coldPrice" inputmode="decimal" value="${esc(p.coldPrice??'')}"></div>
+      <div class="form-grid"><div class="field"><label for="p-shot">Extra shot</label><select class="inp" id="p-shot" name="shot"><option value="1" ${p.shot!==false?'selected':''}>Can be added</option><option value="0" ${p.shot===false?'selected':''}>No</option></select></div><div class="field"><label for="p-oat">Oat milk</label><select class="inp" id="p-oat" name="oat"><option value="1" ${p.oat?'selected':''}>Can be added</option><option value="0" ${!p.oat?'selected':''}>No</option></select></div></div>
       <div class="field"><label for="p-veg">Veg or non-veg mark</label><select class="inp" id="p-veg" name="veg"><option value="" ${p.veg===undefined?'selected':''}>No mark</option><option value="1" ${p.veg===true?'selected':''}>Veg</option><option value="0" ${p.veg===false?'selected':''}>Non-veg</option></select></div>
       <div class="field"><label for="p-act">Show on POS menu</label><select class="inp" id="p-act" name="active"><option value="1" ${p.active!==false?'selected':''}>Yes</option><option value="0" ${p.active===false?'selected':''}>No, hide it</option></select></div>
       ${m.confirmDel?`<div class="notice">Delete ${esc(p.name)}? Past bills keep it; it just leaves the menu for good.</div>`:''}
@@ -1139,13 +1161,14 @@ function renderModal(){
 
 function receiptHTML(o, standalone){
   const c = S.cfg;
-  const rows = o.items.map(i=>`<tr><td>${esc(i.name)}${i.note?`<div style="font-size:12px;color:#575757;font-style:italic">${esc(i.note)}</div>`:''}</td><td class="r">${esc(i.qty)}</td><td class="r">${inr(i.rate,2)}</td><td class="r">${inr(i.qty*i.rate,2)}</td></tr>`).join('');
+  const rows = o.items.map(i=>`<tr><td>${esc(i.name)}${i.note?`<div style="font-size:12px;color:#575757;font-style:italic">${noteX(i)}</div>`:''}</td><td class="r">${esc(i.qty)}</td><td class="r">${inr(i.rate,2)}</td><td class="r">${inr(i.qty*i.rate,2)}</td></tr>`).join('');
   return `<div class="receipt">
     <div class="rc-h"><div class="w">${I.logo}</div>${c.tagline?`<small>${esc(c.tagline)}</small>`:''}<small>${esc(c.address)}</small><small>${[c.phone,c.email].filter(Boolean).map(esc).join(' · ')}</small><small>${[c.gstin?'GSTIN '+esc(c.gstin):'',c.fssai?'FSSAI '+esc(c.fssai):''].filter(Boolean).join(' · ')}</small></div>
     <div class="rc-meta"><div>Bill <b>${esc(o.bill)}</b></div><div>${dfmt(o.at)} ${tfmt(o.at)}</div><div>Billed to <b>${esc(o.customer?.name||'Walk-in customer')}</b>${o.customer?.phone?' · '+esc(o.customer.phone):''}</div><div>${esc(o.seat||o.type)} · ${esc(o.ref?'Order '+o.ref:o.tender)}</div></div>
     <table class="rc-t"><thead><tr><th>ITEM</th><th class="r">QTY</th><th class="r">RATE</th><th class="r">AMOUNT</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="tot"><span>Subtotal</span><span class="num">${inr(o.subtotal,2)}</span></div>
     ${o.discount?`<div class="tot"><span>Discount${o.discPct?` ${esc(o.discPct)}%`:''}</span><span class="num">−${inr(o.discount,2)}</span></div>`:''}
+    ${o.pack?`<div class="tot"><span>Takeaway packing${packText(o.cups)}</span><span class="num">${inr(o.pack,2)}</span></div>`:''}
     ${o.tax?`<div class="tot"><span>GST ${o.gstRate}%${o.gstInclusive?' (included)':''}</span><span class="num">${inr(o.tax,2)}</span></div>`:''}
     ${o.cardOnBill&&o.cardFee?`<div class="tot"><span>Card charge ${o.cardPct}%</span><span class="num">${inr(o.cardFee,2)}</span></div>`:''}
     ${o.roundOff?`<div class="tot"><span>Round off</span><span class="num">${o.roundOff<0?'−':''}${inr(Math.abs(o.roundOff),2)}</span></div>`:''}
@@ -1197,6 +1220,7 @@ function toast(msg){ let t=$('.toast'); if(!t){t=document.createElement('div');t
 
 const oldCut = (disc,sub) => S.edit?.sub && disc<=S.edit.disc/S.edit.sub*sub+sub*.0001+.01; /* a discount the owner already gave on this bill can stay */
 function editDone(){ S.edit=null; S.cart=[]; S.cust={name:'',phone:''}; S.disc=''; S.dep=''; S.seats=[]; S.paid=''; S.fresh=null; resetType(); S.otype=S.cfg.orderTypes[0]; S.tender=S.cfg.tenders[0]; }
+const lineAdds = i => { const a=onApp()?[]:i.fix?i.adds||[]:addsOf(S.products.find(x=>x.id===i.pid),i.note); return a.length?{adds:a}:{}; };
 async function charge(){
   const app = onApp(), cart = cartNow(), by = payBy(), t = totals(cart, S.disc, by);
   if(!by){ toast('Choose debit or credit card'); return; }
@@ -1206,14 +1230,14 @@ async function charge(){
   const paid = Number(S.paid)||0;
   if(S.tender==='Cash' && !app && S.paid!=='' && !(paid>=t.total)){ toast('The cash received is less than the total'); $('#c-paid')?.focus(); return; }
   const order = { type:S.otype, ref:app?S.ref.trim():'', tender:by, customer:{name:S.cust.name.trim(),phone:S.cust.phone.trim()},
-    items:cart.map(i=>({pid:i.pid,name:i.name,qty:i.qty,rate:i.rate,note:i.note||'',bean:i.bean||''})), subtotal:t.sub, discount:t.disc, ...(asWas(S.disc,t.sub)?(S.edit.dp!=null&&{discPct:S.edit.dp}):t.disc&&{discPct:Number(S.disc)}), tax:t.tax, gstRate:Number(S.cfg.gstRate)||0, gstInclusive:!!S.cfg.gstInclusive,
+    items:cart.map(i=>({pid:i.pid,name:i.name,qty:i.qty,rate:i.rate,note:i.note||'',bean:i.bean||'',...lineAdds(i)})), subtotal:t.sub, discount:t.disc, ...(asWas(S.disc,t.sub)?(S.edit.dp!=null&&{discPct:S.edit.dp}):t.disc&&{discPct:Number(S.disc)}), pack:t.pack, ...(t.pack&&{cups:t.cups}), tax:t.tax, gstRate:Number(S.cfg.gstRate)||0, gstInclusive:!!S.cfg.gstInclusive,
     roundOff:t.roundOff, total:t.total, cashReceived:S.tender==='Cash'&&paid?paid:null, change:S.tender==='Cash'&&paid>due(t.total)?r2(paid-due(t.total)):0, deposit:Math.min(t.total,Number(S.dep)||0), made:false, by:S.me?.id||null, status:'paid', ...(t.pct?{cardPct:t.pct,cardFee:t.fee,cardOnBill:t.onBill}:{}) };
   if(S.edit){ const e=S.edit; document.querySelectorAll('.co-f button').forEach(b=>{ b.disabled=true; if(b.classList.contains('primary')) b.textContent='Saving…'; });
     let doc; try{ doc=await ARCHIVE.edit(e.id,order,e.n); }
     catch(x){ if(x.code==='price_changed' && x.rates) S.cart.forEach((i,n)=>{ i.rate=x.rates[n]; }); if(x.code==='edit_late'||x.code==='bill_changed'){ editDone(); S.modal=null; } render(); toast(ARCHIVE.say(x)); return; }
     editDone(); S.modal=null; render(); openModal({kind:'receipt',id:e.id,order:doc,diff:e.app?0:doc.total-e.total}); toast('Bill updated');
     { const c=PR.get(); if(c.auto) printOrder(doc, c.slip?'both':'bill'); } return; }
-  const sig = JSON.stringify([order.items,order.customer,order.type,order.ref,order.tender,order.discount,order.total]);
+  const sig = JSON.stringify([order.items,order.customer,order.type,order.ref,order.tender,order.discount,order.pack,order.total]);
   if(S.try?.sig!==sig) S.try = {sig, id:rid()+'-'+Math.random().toString(36).slice(2,8)};
   const id = S.try.id;
   document.querySelectorAll('.co-f button').forEach(b=>{ b.disabled=true; if(b.classList.contains('primary')) b.textContent='Saving…'; });
@@ -1238,7 +1262,7 @@ function download(filename, data, type){
   })();
 }
 function csv(rows){ return rows.map(r=>r.map(v=>{v=String(v??'');if(/^[=@\t\r]|^[+-](?![\d\s]*$)(?!\d*\.?\d+$)/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\n'); }
-function ordersCSV(os){ return csv([['Bill','Date','Time','Customer','Phone','Type','Payment','App order ID','Items','Subtotal','Discount','GST','Card charge on bill','Round off','Total','Card charge paid by shop','Status','Edited','First total'], ...os.map(o=>[o.bill,o.day,tfmt(o.at),o.customer?.name||'Walk-in',o.customer?.phone||'',o.type,o.tender,o.ref||'',o.items.map(i=>`${i.qty}x ${i.name}`).join('; '),o.subtotal,o.discount,o.tax,o.cardOnBill?o.cardFee:'',o.roundOff,o.total,o.cardOnBill?'':o.cardFee||'',o.status,o.edits?.length?'Yes':'',o.edits?.length?o.edits[0].before.total:''])]); }
+function ordersCSV(os){ return csv([['Bill','Date','Time','Customer','Phone','Type','Payment','App order ID','Items','Subtotal','Discount','Takeaway packing','GST','Card charge on bill','Round off','Total','Card charge paid by shop','Status','Edited','First total'], ...os.map(o=>[o.bill,o.day,tfmt(o.at),o.customer?.name||'Walk-in',o.customer?.phone||'',o.type,o.tender,o.ref||'',o.items.map(i=>`${i.qty}x ${i.name}${i.note?` (${i.note})`:''}`).join('; '),o.subtotal,o.discount,o.pack||'',o.tax,o.cardOnBill?o.cardFee:'',o.roundOff,o.total,o.cardOnBill?'':o.cardFee||'',o.status,o.edits?.length?'Yes':'',o.edits?.length?o.edits[0].before.total:''])]); }
 function receiptFile(o){
   const css = [...document.querySelectorAll('style')].map(s=>s.textContent).join('\n');
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.bill)}</title><link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"><style>${css}
@@ -1257,7 +1281,8 @@ async function act(el){
   const m = S.modal;
   switch(a){
     case 'nav': S.view=v; S.setPane=null; ls.set('archive.view',v); render(); $('#main').scrollTop=0; break;
-    case 'cat': S.cat=v; render(); break;
+    case 'kqx': S.kQ=''; render(); $('#k-q')?.focus(); break;
+    case 'cat': S.kQ=''; S.cat=v; render(); break;
     case 'pick': if(!S.write){toast('View-only access');break;} openModal({kind:'pick', id, qty:1, note:''}); break;
     case 'mod': m.note=$('#m-note')?.value||''; m.mods=flipMod(S.products.find(x=>x.id===m.id),m.mods||[],v); renderModal(); break;
     case 'bean': { const b=beans(m.id)[Number(v)]; if(b){ $('#m-bean').value=b.bean; $('#m-price').value=b.rate; } break; }
@@ -1267,8 +1292,9 @@ async function act(el){
       if(served(p)==='both' && !(m.mods||[]).some(x=>x==='Hot'||x==='Cold'||x==='Extra hot')){ toast('Choose hot or cold'); break; }
       let rate=rateFor(p,served(p)==='both'&&(m.mods||[]).includes('Cold')), name=p.name, bean='';
       if(openPrice(p)){ bean=$('#m-bean').value.trim(); rate=Number($('#m-price').value.replace(/[^0-9.]/g,'')); if(!bean){toast('Enter the bean');$('#m-bean').focus();break;} if(!(rate>0)){toast('Enter the price');$('#m-price').focus();break;} name=`${p.name}: ${bean}`; }
+      rate=r2(rate+xSum(p,note));
       const ex=S.cart.find(i=>i.pid===p.id && i.name===name && i.rate===rate && (i.note||'')===note && (!i.fix||!onApp())); if(ex) ex.qty+=m.qty; else { S.cart.push({pid:p.id,name,rate,qty:m.qty,note,bean}); S.fresh=S.cart.length-1; }
-      closeModal(); render(); toast(`Added ${m.qty} × ${name}`); break; }
+      S.kQ=''; closeModal(); render(); toast(`Added ${m.qty} × ${name}`); break; }
     case 'inc': S.cart[el.dataset.ix].qty++; render(); break;
     case 'dec': { const i=S.cart[el.dataset.ix]; i.qty--; if(i.qty<=0) S.cart.splice(el.dataset.ix,1); if(!S.cart.length) resetType(); render(); break; }
     case 'rmline': { const [x]=S.cart.splice(el.dataset.ix,1); S.fresh=null; if(!S.cart.length) resetType(); render(); if(x) toast(`${x.name} removed`); break; }
@@ -1278,13 +1304,13 @@ async function act(el){
     case 'charge': await charge(); break;
     case 'card': S.card=v; render(); break;
     case 'prebill': { const c=cartNow(), t=totals(c,S.disc,payBy()); if(!c.length) break;
-      printOrder({no:0,bill:'Not paid yet',at:new Date().toISOString(),type:S.otype,tender:'To be paid',ref:'',customer:S.cust,items:c,subtotal:t.sub,discount:t.disc,discPct:Number(S.disc)||0,tax:t.tax,gstRate:Number(S.cfg.gstRate)||0,gstInclusive:!!S.cfg.gstInclusive,roundOff:t.roundOff,total:t.total,cardPct:t.pct,cardFee:t.fee,cardOnBill:t.onBill,status:'open'},'bill'); break; }
+      printOrder({no:0,bill:'Not paid yet',at:new Date().toISOString(),type:S.otype,tender:'To be paid',ref:'',customer:S.cust,items:c.map(i=>({...i,...lineAdds(i)})),pack:t.pack,cups:t.cups,subtotal:t.sub,discount:t.disc,discPct:Number(S.disc)||0,tax:t.tax,gstRate:Number(S.cfg.gstRate)||0,gstInclusive:!!S.cfg.gstInclusive,roundOff:t.roundOff,total:t.total,cardPct:t.pct,cardFee:t.fee,cardOnBill:t.onBill,status:'open'},'bill'); break; }
     case 'checkout': if(!payWays().includes(S.tender)) S.tender=S.cfg.tenders[0]; openModal({kind:'checkout'}); break;
     case 'quick': { if(!S.write){toast('View-only access');break;} const p=S.products.find(x=>x.id===id); if(!p) break; openModal({kind:'pick', id, qty:1, note:'', mods:served(p)==='both'?['Hot']:[]}); break; }
     case 'line': openModal({kind:'line', ix:Number(el.dataset.ix)}); break;
-    case 'linemod': { const i=S.cart[m.ix], p=S.products.find(x=>x.id===i.pid), has=flipMod(p,splitNote(i.note)[0],v), wasCold=(i.note||'').split(', ').includes('Cold'); i.note=[...has,$('#l-note').value.trim()].filter(Boolean).join(', '); if(p && !openPrice(p) && served(p)==='both' && v!=='Less sweet' && v!=='No sugar'){ const c=has.includes('Cold'); if(!i.fix || c!==wasCold){ i.rate=rateFor(p,c); i.fix=false; } } render(); break; }
+    case 'linemod': { const i=S.cart[m.ix], p=S.products.find(x=>x.id===i.pid), has=flipMod(p,splitNote(i.note)[0],v), cold=()=>(i.note||'').split(', ').includes('Cold'), wasCold=cold(), wasX=xSum(p,i.note); i.note=[...has,$('#l-note').value.trim()].filter(Boolean).join(', '); if(p){ const x=xSum(p,i.note), changed=cold()!==wasCold||!!XTRA[v]; if(openPrice(p)){ if(changed){ i.rate=r2(i.rate+x-wasX); i.fix=false; } } else if(!i.fix||changed){ i.rate=r2(rateFor(p,served(p)==='both'&&cold())+x); i.fix=false; } } render(); break; }
     case 'linesplit': { const i=S.cart[m.ix]; i.qty--; S.cart.splice(m.ix+1,0,{...i,qty:1}); m.ix++; render(); break; }
-    case 'linedone': { const i=S.cart[m.ix]; if(i){ const has=(i.note||'').split(', ').filter(x=>MODS.includes(x)); i.note=[...has,$('#l-note').value.trim()].filter(Boolean).join(', ');
+    case 'linedone': { const i=S.cart[m.ix]; if(i){ const p=S.products.find(x=>x.id===i.pid), has=(i.note||'').split(', ').filter(x=>MODS.includes(x)), wasX=xSum(p,i.note); i.note=[...has,$('#l-note').value.trim()].filter(Boolean).join(', '); const x=xSum(p,i.note); if(x!==wasX){ i.rate=r2(i.rate+x-wasX); i.fix=false; }
       const twin=S.cart.findIndex((x,k)=>k!==m.ix && x.pid===i.pid && x.name===i.name && x.rate===i.rate && (x.note||'')===i.note && (!onApp()||!x.fix===!i.fix)); if(twin>=0){ S.cart[twin].qty+=i.qty; S.cart.splice(m.ix,1); } } S.modal=null; render(); break; }
     case 'park': { const t=totals(cartNow(),S.disc); const pid=S.resumed||rid(); const label=S.cust.name.trim()||('Bill '+(S.parked.length+1));
       if(await save('parked/'+pid,{at:new Date().toISOString(),label,items:S.cart,cust:S.cust,otype:S.otype,ref:S.ref,disc:Number(S.disc)?S.disc+'%':'',dep:S.dep,seats:S.seats,total:t.total},'Bill parked')){ S.cart=[];S.cust={name:'',phone:''};S.disc=''; S.dep=''; S.seats=[];S.paid='';S.resumed=null;resetType();render(); } break; }
@@ -1296,8 +1322,8 @@ async function act(el){
       if(!NET().on){ toast('Editing a bill needs the internet'); break; }
       if(S.edit||S.cart.length){ toast(S.edit?'Finish the bill you are editing first':'Finish, park or clear the bill on the counter first'); break; }
       const card=['Debit card','Credit card'].includes(o.tender);
-      S.edit={id:m.id,no:o.no,n:(o.edits||[]).length,total:o.total,sub:o.subtotal,disc:o.discount||0,pct:pctOf(o),dp:o.discPct,gstRate:o.gstRate||0,gstInclusive:!!o.gstInclusive,app:APPS.includes(o.type),tender:o.cardPct===undefined?'':o.tender,cardPct:o.cardPct,onBill:!!o.cardOnBill,paid:APPS.includes(o.type)||card?'':o.tender};
-      S.cart=o.items.map(i=>({pid:i.pid,name:i.name,rate:i.rate,qty:i.qty,note:i.note||'',bean:i.bean||'',fix:true})); S.cust={name:o.customer?.name||'',phone:o.customer?.phone||''}; S.otype=o.type; S.ref=o.ref||''; S.disc=pctOf(o); S.paid=''; S.resumed=null;
+      S.edit={id:m.id,no:o.no,type:o.type,noPack:o.pack===undefined&&takeaway(o.type),n:(o.edits||[]).length,total:o.total,sub:o.subtotal,disc:o.discount||0,pct:pctOf(o),dp:o.discPct,gstRate:o.gstRate||0,gstInclusive:!!o.gstInclusive,app:APPS.includes(o.type),tender:o.cardPct===undefined?'':o.tender,cardPct:o.cardPct,onBill:!!o.cardOnBill,paid:APPS.includes(o.type)||card?'':o.tender};
+      S.cart=o.items.map(i=>({pid:i.pid,name:i.name,rate:i.rate,qty:i.qty,note:i.note||'',bean:i.bean||'',adds:i.adds,fix:true})); S.cust={name:o.customer?.name||'',phone:o.customer?.phone||''}; S.otype=o.type; S.ref=o.ref||''; S.disc=pctOf(o); S.paid=''; S.resumed=null;
       S.card=card?o.tender:''; S.tender=card?(S.cfg.tenders.find(x=>/^card$/i.test(x))||S.cfg.tenders[0]):S.edit.app?S.cfg.tenders[0]:o.tender;
       S.modal=null; S.view='pos'; ls.set('archive.view','pos'); render(); $('#main').scrollTop=0; break; }
     case 'editstop': editDone(); render(); toast('Nothing was changed'); break;
@@ -1306,7 +1332,7 @@ async function act(el){
     case 'cancelno': m.confirmCancel=false; renderModal(); break;
     case 'cancelyes': { const o=S.orders.find(x=>x.id===m.id); if(o){ const {id:_,...body}=o; if(await save('orders/'+m.id,{...body,status:'cancelled',cancelledAt:new Date().toISOString(),cancelledBy:S.me?.id||null},'Bill cancelled')){ m.confirmCancel=false; renderModal(); } } break; }
     case 'dlreceipt': { const o=S.orders.find(x=>x.id===m.id)||m.order; download(`${o.bill}.html`, receiptFile(o), 'text/html'); break; }
-    case 'copymsg': { const o=S.orders.find(x=>x.id===m.id)||m.order; const msg=`Thank you for visiting ${S.cfg.name}\nBill ${o.bill} · ${dfmt(o.at)}\n${o.items.map(i=>`${i.qty} × ${i.name} — ${inr(i.qty*i.rate)}`).join('\n')}\nTotal: ${inr(o.total)} (${o.tender})`;
+    case 'copymsg': { const o=S.orders.find(x=>x.id===m.id)||m.order; const msg=`Thank you for visiting ${S.cfg.name}\nBill ${o.bill} · ${dfmt(o.at)}\n${o.items.map(i=>`${i.qty} × ${i.name} — ${inr(i.qty*i.rate)}`).join('\n')}${o.pack?`\nTakeaway packing — ${inr(o.pack)}`:''}\nTotal: ${inr(o.total)} (${o.tender})`;
       try{ await navigator.clipboard.writeText(msg); toast(`Message copied. Paste it in WhatsApp to ${o.customer.phone}`);}catch(err){ toast('Copy isn’t allowed here'); } break; }
     case 'exportday': if(!S.owner&&S.oDay!==today()) break; if(loadingOld(S.oDay)){ toast('Still loading older bills. Try again in a moment.'); break; } download(`orders-${S.oDay}.csv`, ordersCSV(dayOrders(S.oDay)), 'text/csv'); break;
     case 'exportrange': { if(!S.owner) S.aRange='today'; const rg=rangeOf(S.aRange); if(loadingOld(rg.from)){ toast('Still loading older bills. Try again in a moment.'); break; } download(`sales-${S.aRange}-${today()}.csv`, ordersCSV(S.orders.filter(o=>o.day>=rg.from).slice().reverse()), 'text/csv'); break; }
@@ -1384,7 +1410,7 @@ document.addEventListener('input', e => {
   const k = el.dataset.in; if(!k) return;
   if(k==='q') S.q=el.value; else if(k==='cname') {S.cust.name=el.value; return;} else if(k==='cphone') {S.cust.phone=el.value; return;} else if(k==='ref') {S.ref=el.value; return;}
   else if(k==='disc') S.disc=el.value.replace(/[^0-9.]/g,'').replace(/(\..*)\./g,'$1'); else if(k==='dep') S.dep=el.value.replace(/[^0-9.]/g,''); else if(k==='paid') S.paid=el.value.replace(/[^0-9.]/g,'').replace(/(\..*)\./g,'$1');
-  else if(k==='oq') S.oQ=el.value; else if(k==='invq') S.invQ=el.value; else if(k==='purq') S.purQ=el.value;
+  else if(k==='oq') S.oQ=el.value; else if(k==='kq') S.kQ=el.value; else if(k==='invq') S.invQ=el.value; else if(k==='purq') S.purQ=el.value;
   else if(k==='oday'){ S.oDay=el.value||today(); }
   render();
 });
@@ -1413,9 +1439,9 @@ async function submit(f, kind){
   }
   if(kind==='cfg'){
     const body = {...S.cfg, name:fd.name.trim()||DEFAULT_CFG.name, tagline:fd.tagline.trim(), address:fd.address.trim(), fssai:fd.fssai.trim(), gstin:fd.gstin.trim().toUpperCase(), phone:fd.phone.trim(), email:fd.email.trim(),
-      gstRate:num(fd.gstRate), gstInclusive:fd.gstInclusive==='1', onlineUp:num(fd.onlineUp), debitPct:num(fd.debitPct), creditPct:num(fd.creditPct), maxDisc:num(fd.maxDisc), cardBy:fd.cardBy==='shop'?'shop':'customer', prefix:fd.prefix.trim()||'ARC', footer:fd.footer.trim(),
+      gstRate:num(fd.gstRate), gstInclusive:fd.gstInclusive==='1', onlineUp:num(fd.onlineUp), debitPct:num(fd.debitPct), creditPct:num(fd.creditPct), maxDisc:num(fd.maxDisc), shotPrice:num(fd.shotPrice), oatPrice:num(fd.oatPrice), packHot:num(fd.packHot), packCold:num(fd.packCold), cardBy:fd.cardBy==='shop'?'shop':'customer', prefix:fd.prefix.trim()||'ARC', footer:fd.footer.trim(),
       orderTypes:fd.orderTypes.split(',').map(s=>s.trim()).filter(Boolean), tenders:fd.tenders.split(',').map(s=>s.trim()).filter(Boolean)};
-    for(const [k,max,l] of [['gstRate',50,'GST rate'],['maxDisc',100,'manager discount limit'],['onlineUp',100,'Swiggy and Zomato increase'],['debitPct',10,'debit card charge'],['creditPct',10,'credit card charge']]) if(!(body[k]>=0&&body[k]<=max)){ toast(`Check the ${l}. Use a number from 0 to ${max}.`); return; }
+    for(const [k,max,l] of [['gstRate',50,'GST rate'],['maxDisc',100,'manager discount limit'],['onlineUp',100,'Swiggy and Zomato increase'],['debitPct',10,'debit card charge'],['creditPct',10,'credit card charge'],['shotPrice',10000,'extra shot price'],['oatPrice',10000,'oat milk price'],['packHot',10000,'packing for hot drinks'],['packCold',10000,'packing for cold drinks']]) if(!(body[k]>=0&&body[k]<=max)){ toast(`Check the ${l}. Use a number from 0 to ${max}.`); return; }
     if(!body.orderTypes.length) body.orderTypes=DEFAULT_CFG.orderTypes; if(!body.tenders.length) body.tenders=DEFAULT_CFG.tenders;
     await save('config/store', body, 'Store details saved');
   }
@@ -1423,7 +1449,7 @@ async function submit(f, kind){
     const price = fd.price.trim()===''?null:num(fd.price), cold = !(fd.coldPrice||'').trim()||fd.temp!=='both'||price===null?null:num(fd.coldPrice), old = S.products.find(x=>x.id===S.modal.id);
     if(!fd.name.trim() || (price!==null&&!(price>=0))||(cold!==null&&!(cold>=0))){ toast('Enter a name and a price'); return; }
     const id = S.modal.id || rid();
-    if(await save('products/'+id,{name:fd.name.trim(),category:fd.category.trim()||'General',price,desc:fd.desc.trim(),active:fd.active==='1',order:old?.order??999,temp:fd.temp,coldPrice:cold,...(fd.veg===''?{}:{veg:fd.veg==='1'})}, S.modal.id?'Product updated':'Product added')) closeModal();
+    if(await save('products/'+id,{name:fd.name.trim(),category:fd.category.trim()||'General',price,desc:fd.desc.trim(),active:fd.active==='1',order:old?.order??999,temp:fd.temp,coldPrice:cold,shot:fd.shot==='1',oat:fd.oat==='1',...(fd.veg===''?{}:{veg:fd.veg==='1'})}, S.modal.id?'Product updated':'Product added')) closeModal();
   }
   if(kind==='material'){
     const id = S.modal.id || rid();

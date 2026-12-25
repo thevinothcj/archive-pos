@@ -14,7 +14,7 @@ const two = await Promise.all([boss({ do: 'setup', code: 'test-code', name: 'Vin
 ok('only one owner', two.filter(x => x.s === 200).length === 1);
 const B = two[0].s === 200 ? boss : out, O = client(), pw = two[0].s === 200 ? 'owner-pass-1' : 'thief-pass-1';
 ok('cookie locked down', /HttpOnly/.test((two[0].raw || two[1].raw)) && /SameSite=Strict/.test(two[0].raw || two[1].raw));
-let y = await B({ do: 'sync' }); ok('menu loaded', y.docs.filter(d => d[0].startsWith('products/')).length === 20); ok('role', y.me.role === 'superadmin' && y.me.email === 'owner@example.com');
+let y = await B({ do: 'sync' }); ok('menu loaded', y.docs.filter(d => d[0].startsWith('products/')).length === 22); ok('role', y.me.role === 'superadmin' && y.me.email === 'owner@example.com');
 ok('add manager', (await B({ do: 'staff', op: 'add', name: 'Meena', email: 'Meena@Example.com', role: 'manager', password: 'manager-pw-1' })).staff.length === 2);
 ok('dup email', (await B({ do: 'staff', op: 'add', name: 'M', email: 'meena@example.com', password: 'manager-pw-1' })).error === 'email_used');
 ok('wrong pw', (await mgr({ do: 'login', email: 'meena@example.com', password: 'nope' })).s === 401);
@@ -111,6 +111,23 @@ const stop_ = who => who({ do: 'put', path: 'orders/disc-0000001', data: { statu
 { const pd = (who, id, discPct, total, x = {}) => who({ do: 'charge', id, order: ord([it('Latte'), it('Espresso')], total, { discPct, ...x }) });
   let r = (await pd(mgr, 'pcts-0000001', 15, 442, { discount: 74.25 })).doc; ok('15% works', r?.discount === 74.25 && r.discPct === 15 && r.total === 442); ok('16% is too much for a manager', (await pd(mgr, 'pcts-0000002', 16, 437, { discount: 79.2 })).error === 'disc_limit'); ok('the server works out the rupees itself', (await pd(mgr, 'pcts-0000003', 10, 468, { discount: 400 })).doc?.discount === 49.5);
   ok('a wrong percentage is refused or ignored', (await pd(B, 'pcts-0000004', 150, 520, { discount: 0 })).doc?.discount === 0); r = (await mgr({ do: 'edit', id: 'pcts-0000001', edits: 0, order: ord([it('Latte')], 263, { discPct: 15, discount: 44.25 }) })).doc; ok('percentage follows an edit', r?.discount === 44.25 && r.total === 263 && r.edits[0].before.discPct === 15); }
+/* extras and takeaway packing */
+{ const L = menu.Latte, tk = (id, items, total, x = {}, who = mgr) => who({ do: 'charge', id, order: ord(items, total, { type: 'Takeaway', pack: 1, ...x }) });
+  let r = (await tk('pack-0000001', [it('Latte', 1, { note: 'Hot' }), it('Latte', 2, { note: 'Cold' })], 971)).doc; ok('12 for a hot drink, 14 for each cold one', r?.pack === 40 && r.cups.join() === '1,2' && r.subtotal === 885 && r.tax === 46.25 && r.total === 971);
+  r = (await tk('pack-0000002', [it('Espresso Tonic', 1), it('Vietnamese Coffee', 1), it('Espresso', 3)], 1285)).doc; ok('cold-only drinks count as cold', r?.cups.join() === '3,2' && r.pack === 64 && r.total === 1285);
+  r = (await tk('pack-0000003', [it('Latte', 1, { note: 'Hot' })], 276, { discPct: 15, discount: 44.25 })).doc; ok('discount is on the drinks, not the packing', r?.discount === 44.25 && r.pack === 12 && r.total === 276);
+  r = (await tk('pack-0000004', [it('Latte', 1, { note: 'Hot' })], 331, { tender: 'Credit card' })).doc; ok('card charge is on the drinks, not the packing', r?.cardFee === 8.85 && r.total === 331);
+  ok('packing cannot be left out', (await tk('pack-0000005', [it('Latte', 1, { note: 'Hot' })], 310, { pack: 0 })).error === 'price_changed'); ok('no packing for dine-in', (await tk('pack-0000005', [it('Latte')], 310, { type: 'Dine-in' })).doc?.pack === undefined); ok('no packing for delivery', (await tk('pack-0000006', [it('Latte')], 310, { type: 'Delivery' })).doc?.pack === undefined);
+  r = (await mgr({ do: 'charge', id: 'pack-0000007', order: ord([it('Latte')], 310, { type: 'Takeaway' }) })).doc; ok('an app not yet updated can still bill', r?.total === 310 && r.pack === undefined);
+  r = (await mgr({ do: 'edit', id: 'pack-0000007', edits: 0, order: ord([it('Latte', 2)], 620, { type: 'Takeaway', pack: 0 }) })).doc; ok('a bill from before packing is not charged for it', r?.total === 620);
+  r = (await mgr({ do: 'edit', id: 'pack-0000001', edits: 0, order: ord([it('Latte', 1, { note: 'Hot' })], 310, { pack: 0 }) })).doc; ok('packing goes when it becomes dine-in', r?.total === 310 && r.pack === undefined && r.cups === undefined && r.edits[0].before.pack === 40);
+  const x = (id, nm, note, rate, total, more = {}) => mgr({ do: 'charge', id, order: ord([it(nm, 1, { note, rate, ...more })], total) });
+  r = (await x('xtra-0000001', 'Latte', 'Hot, Extra shot, Oat milk', 435, 457)).doc; ok('extra shot 60 and oat milk 80', r?.total === 457 && JSON.stringify(r.items[0].adds) === '[["Extra shot",60],["Oat milk",80]]');
+  ok('an extra cannot be free', (r => r.error === 'price_changed' && r.rates[0] === 355)(await x('xtra-0000002', 'Latte', 'Hot, Extra shot', 295, 310))); ok('no extra shot in hot chocolate', (await x('xtra-0000002', 'Hot Chocolate', 'Extra shot', 310, 326)).doc?.items[0].adds === undefined); ok('no oat milk in Vietnamese', (await x('xtra-0000003', 'Vietnamese Coffee', 'Oat milk', 280, 294)).doc?.total === 294); ok('oat milk in Warmth', (await x('xtra-0000004', 'Warmth', 'Hot, Oat milk', 430, 452)).doc?.total === 452);
+  ok('extra shot on the bean of choice', (await x('xtra-0000005', 'Bean of Choice', 'Hot, Extra shot', 460, 483, { bean: 'Attikan', name: 'Bean of Choice: Attikan' })).doc?.items[0].adds?.length === 1);
+  ok('adding an extra in an edit is charged', (await mgr({ do: 'edit', id: 'pack-0000007', edits: 1, order: ord([it('Latte', 2, { note: 'Extra shot' })], 620, { type: 'Takeaway', pack: 0 }) })).error === 'price_changed');
+  ok('new drinks wait hidden for a price', menu.Shakelatto?.category === 'The Standard' && menu['Citrus Black']?.category === 'The Edition' && [menu.Shakelatto, menu['Citrus Black']].every(p => p.active === false && p.price === null)); ok('one-way drinks', menu.Cappuccino.temp === 'hot' && menu['Vietnamese Coffee'].temp === 'cold');
+  const old = { ...L, pid: undefined, shot: undefined, oat: undefined }; r = (await B({ do: 'put', path: 'products/' + L.pid, data: old })).doc; ok('an older app cannot wipe the extras', r?.shot === true && r.oat === true); ok('bad packing price refused', (await B({ do: 'put', path: 'config/store', data: { gstRate: 5, packHot: -1 } })).s === 400); }
 /* bills taken without internet */
 { const A = (await mgr({ do: 'device' })).code, Z = (await B({ do: 'device' })).code; ok('each device gets its own letters', A === 'A' && Z === 'B');
   const d6 = new Date(Date.now() + 330 * 60000).toISOString().slice(2, 10).replace(/-/g, ''), at = new Date(Date.now() - 60000).toISOString(), who = (await mgr({ do: 'who' })).me.id;
@@ -144,7 +161,7 @@ ok('no hashes leak', !JSON.stringify(list).includes('pass'));
 await B({ do: 'staff', op: 'active', id: mid, active: false }); ok('turned off: signed out at once', (await mgr({ do: 'sync' })).s === 401); ok('turned off: cannot sign in', (await mgr({ do: 'login', email: 'meena@example.com', password: 'manager-pw-1' })).s === 401);
 await B({ do: 'staff', op: 'active', id: mid, active: true }); await B({ do: 'staff', op: 'password', id: mid, password: 'brand-new-pw-2' }); ok('new password', (await mgr({ do: 'login', email: 'meena@example.com', password: 'brand-new-pw-2' })).s === 200);
 ok('own password needs current', (await mgr({ do: 'password', current: 'x', password: 'another-pw-33' })).error === 'wrong_current'); ok('own password', (await mgr({ do: 'password', current: 'brand-new-pw-2', password: 'another-pw-33' })).ok);
-ok('backup', (await B({ do: 'backup' })).docs.length === 67);
+ok('backup', (await B({ do: 'backup' })).docs.length === 81);
 const g = await Promise.all(Array.from({ length: 12 }, () => O({ do: 'login', email: 'meena@example.com', password: 'guess-guess' }))); ok('guessing locks', g.filter(x => x.s === 429).length >= 4); ok('locked even with right one', (await O({ do: 'login', email: 'meena@example.com', password: 'another-pw-33' })).s === 429); ok('others unaffected', (await O({ do: 'login', email: 'owner@example.com', password: pw })).s === 200);
 await mgr({ do: 'logout' }); ok('signed out', (await mgr({ do: 'sync' })).s === 401);
 console.log(`${n - bad} of ${n} checks passed`); server.close(); process.exit(bad ? 1 : 0);

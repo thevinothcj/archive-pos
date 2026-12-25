@@ -1117,7 +1117,7 @@ function vSettings(){
     <div class="form-grid">
       <div class="field"><label for="s-gst">GST rate (%)</label><input class="inp num" id="s-gst" name="gstRate" inputmode="decimal" value="${esc(c.gstRate)}" ${ro?'disabled':''}></div>
       <div class="field"><label for="s-incl">Prices</label><select class="inp" id="s-incl" name="gstInclusive" ${ro?'disabled':''}><option value="1" ${c.gstInclusive?'selected':''}>Include GST</option><option value="0" ${!c.gstInclusive?'selected':''}>GST added on top</option></select></div>
-      <div class="field"><label for="s-prefix">Bill number prefix</label><input class="inp" id="s-prefix" name="prefix" maxlength="3" value="${esc(c.prefix)}" ${ro?'disabled':''}></div>
+      <div class="field"><label for="s-prefix">Bill number prefix</label><input class="inp" id="s-prefix" name="prefix" maxlength="5" value="${esc(c.prefix)}" ${ro?'disabled':''}></div>
       <div class="field"><label for="s-up">Swiggy and Zomato prices higher by (%)</label><input class="inp num" id="s-up" name="onlineUp" inputmode="decimal" value="${esc(c.onlineUp)}" ${ro?'disabled':''}></div>
     </div>
     <div class="form-grid">${[['shot','shotPrice','Extra shot (₹)'],['oat','oatPrice','Oat milk (₹)'],['ph','packHot','Takeaway packing, each hot drink (₹)'],['pc','packCold','Takeaway packing, each cold drink (₹)']].map(([i,k,l])=>`<div class="field"><label for="s-${i}">${l}</label><input class="inp num" id="s-${i}" name="${k}" inputmode="decimal" value="${esc(c[k])}" ${ro?'disabled':''}></div>`).join('')}</div>

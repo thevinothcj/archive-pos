@@ -106,7 +106,7 @@ main{padding:18px 16px 150px;min-width:0;overflow-x:hidden}
 /* iPhone draws date boxes at their own width unless told not to */
 input[type=date].inp{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%}
 /* and writes dates its own way, so the box shows ours, DD/MM/YYYY, with the phone's date picker on top of it, unseen */
-.dt{position:relative;display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer;color:var(--fg)}.dt input{position:absolute;inset:0;width:100%!important;height:100%;opacity:0;cursor:pointer;margin:0}.dt svg{width:18px;height:18px;margin-left:auto;flex:none}.dt.none{color:var(--muted)}.page-head .dt{width:164px}.dt:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.dt{position:relative;display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer;color:var(--fg)}.dt input{position:absolute;inset:0;width:100%!important;height:100%;opacity:0;cursor:pointer;margin:0}.dt svg{width:18px;height:18px;margin-left:auto;flex:none}.dt.nil{color:var(--muted)}.page-head .dt{width:164px}.dt:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 textarea.inp{resize:vertical;min-height:64px}
 .search{position:relative}
 .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--faint)}
@@ -761,7 +761,7 @@ setInterval(()=>{ if(S.view==='pos'&&!S.tab&&!S.edit&&!S.modal&&!document.hidden
 const NAV = [['pos','POS',I.pos],['orders','Orders',I.orders],['analytics','Analytics',I.chart],['purchase','Purchase',I.box],['inventory','Inventory',I.stock],['settings','Settings',I.gear]];
 const toApprove = () => S.owner ? S.expenses.filter(p=>p.status==='waiting').length : 0;
 const CAL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>';
-const dateLabel = i => { const b=i.parentNode; b.classList.toggle('none',!i.value); b.firstChild.textContent=i.value?dmy(i.value):'DD/MM/YYYY'; };
+const dateLabel = i => { const b=i.parentNode; b.classList.toggle('nil',!i.value); b.firstChild.textContent=i.value?dmy(i.value):'DD/MM/YYYY'; };
 function dateBoxes(root){ root.querySelectorAll('input[type=date]').forEach(i=>{ if(!i.closest('.dt')){ const b=document.createElement('span'); b.className='inp dt'; b.innerHTML=`<span class="num"></span>${CAL}`; i.replaceWith(b); b.append(i); } dateLabel(i); }); }
 for(const ev of ['input','change']) document.addEventListener(ev,e=>{ if(e.target.type==='date'&&e.target.closest('.dt')) dateLabel(e.target); },true);
 /* on a computer, clicking anywhere on the box opens the calendar */

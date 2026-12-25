@@ -103,6 +103,8 @@ main{padding:18px 16px 150px;min-width:0;overflow-x:hidden}
 .field label{font-size:12px;font-weight:600;color:var(--muted)}
 .inp{width:100%;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:16px}
 .inp:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+/* iPhone draws date boxes at their own width unless told not to */
+input[type=date].inp{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%}input[type=date].inp::-webkit-date-and-time-value{text-align:left;min-height:1.3em}
 textarea.inp{resize:vertical;min-height:64px}
 .search{position:relative}
 .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--faint)}
@@ -159,7 +161,7 @@ textarea.inp{resize:vertical;min-height:64px}
 
 /* ---------- sheets / modal ---------- */
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:35}
-.modal{position:fixed;z-index:60;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 32px));max-height:calc(100% - 40px);overflow:auto;background:var(--surface);border-radius:18px;box-shadow:0 30px 70px rgba(0,0,0,.3)}
+.modal{--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);position:fixed;z-index:60;left:50%;top:calc(50% + (var(--st) - var(--sb))/2);transform:translate(-50%,-50%);width:min(460px,calc(100% - 32px));max-height:calc(100% - 24px - max(16px,var(--st) + var(--sb)));overflow:auto;background:var(--surface);border-radius:18px;box-shadow:0 30px 70px rgba(0,0,0,.3)}
 .modal.wide{width:min(560px,calc(100% - 32px))}
 .m-head{padding:20px 22px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .m-head h3{font-family:var(--f-display);font-size:28px;line-height:1.05;letter-spacing:-.03em;font-weight:400}

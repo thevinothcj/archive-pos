@@ -124,6 +124,7 @@ window.ARCHIVE = { say, me:()=>me, missing,
   async decide(id,status,reason){ try{ const {doc}=await call({do:'decide',id,status,reason}); local('expense/'+id,doc); return doc; }catch(e){ if(e.code==='exp_done') quiet(); throw e.code==='offline'?Object.assign(e,{code:'only_net'}):e; } },
   photos: async id => (await call({do:'photos',id},30000)).photos,
   staff: async b => (await call({do:'staff',...b})).staff,
+  leave: async on => { me=(await call({do:'leave',on})).me; },
   password: (current,password) => call({do:'password',current,password}),
   async signOut(){ if([...pending.values()].some(p=>!p.err) || tabs.size) throw Object.assign(new Error('pending'),{code:'pending'}); try{ await call({do:'logout'}); }catch(e){ if(e.code==='offline') throw e; } await kv('snap',null).catch(()=>{}); location.reload(); },
   async backup(){ const all={}; let after=''; do{ const j=await call({do:'backup',after}); for(const [p,d] of j.docs) all[p]=d; after=j.next; } while(after); return JSON.stringify({app:'archive-pos',saved:new Date().toISOString(),docs:all}); } };

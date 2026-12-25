@@ -12,6 +12,8 @@ export const SCHEMA = `
 create table if not exists staff(id text primary key, email text unique not null, name text not null, role text not null check(role in ('superadmin','manager')), pass text not null, active boolean not null default true, created_at timestamptz not null default now());
 alter table staff add column if not exists title text not null default '';
 alter table staff add column if not exists joined text not null default '';
+alter table staff add column if not exists leaving timestamptz;
+alter table staff add column if not exists deleted boolean not null default false;
 create table if not exists sessions(token text primary key, staff_id text not null references staff(id) on delete cascade, expires_at timestamptz not null);
 create table if not exists tries(key text primary key, n int not null, since timestamptz not null default now());
 create table if not exists docs(path text primary key, data jsonb, rev bigint not null, gone boolean not null default false);
@@ -74,7 +76,7 @@ async function start(q, ctx, staffId) {
   await q(`insert into sessions values($1,$2,now()+interval '${DAYS} days')`, [sha(t), staffId]);
   return cookie(ctx, t, DAYS * 86400);
 }
-const pub = s => ({ id: s.id, name: s.name, email: s.email, role: s.role, title: s.title, joined: s.joined });
+const pub = s => ({ id: s.id, name: s.name, email: s.email, role: s.role, title: s.title, joined: s.joined, leaving: s.leaving || undefined });
 const cleanJoined = v => { v = String(v || '').trim(); if (v && (!/^\d{4}-\d\d-\d\d$/.test(v) || Number.isNaN(Date.parse(v)) || v > new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10))) throw new Stop(400, 'bad_date'); return v; };
 
 /* sold on a delivery app: the app collects the money and the GST, so none is added here */
@@ -84,7 +86,7 @@ const DEFAULTS = { gstRate: 5, gstInclusive: false, prefix: 'ARC', debitPct: 0.4
 const CARDS = { 'Debit card': 'debitPct', 'Credit card': 'creditPct' };
 const COLD_ONLY = p => p.temp === 'cold', KEEP = /^(products|parked|materials|purchases|orders|config|emp|adv|pay)\/[\w.-]{1,80}$/;
 /* payroll: only the Superadmin can read or write it */
-const PRIVATE = ['emp', 'adv', 'pay'];
+const PRIVATE = ['emp', 'adv', 'pay', 'leave'];
 
 /* Bills taken without internet. Each device has its own letters, so its numbers (A001, A002) can never be another device's.
    The customer has already paid and left with the bill, so it is kept as printed. Anything that no longer matches the menu or the owner's settings is marked for the owner to check. */
@@ -338,17 +340,21 @@ async function staff(pool, me, b) {
       const made = await q('insert into staff(id,email,name,role,pass,title,joined) values($1,$2,$3,$4,$5,$6,$7) on conflict(email) do nothing returning id', [id(), email, cleanName(b.name), b.role === 'superadmin' ? 'superadmin' : 'manager', pass, String(b.title || '').trim().slice(0, 60), cleanJoined(b.joined)]);
       if (!made.length) throw new Stop(409, 'email_used');
     } else if (b.op !== 'list') {
-      const [s] = await q('select * from staff where id=$1', [String(b.id)]); if (!s) throw new Stop(404, 'no_staff');
+      const [s] = await q('select * from staff where id=$1', [String(b.id)]); if (!s || s.deleted) throw new Stop(404, 'no_staff');
       if (b.op === 'password') { if (s.id === me.id) throw new Stop(400, 'not_yourself'); await q('update staff set pass=$2 where id=$1', [s.id, await hash(goodPass(b.password))]); await q('delete from sessions where staff_id=$1 and token<>$2', [s.id, me.token]); await q("delete from tries where key=$1 or starts_with(key,$1||'|')", ['mail:' + s.email]); }
       else if (b.op === 'details') await q('update staff set name=$2,title=$3,joined=$4 where id=$1', [s.id, cleanName(b.name), String(b.title || '').trim().slice(0, 60), cleanJoined(b.joined)]);
       else {
         if (s.id === me.id) throw new Stop(400, 'not_yourself');
-        if (b.op === 'active') { await q('update staff set active=$2 where id=$1', [s.id, !!b.active]); if (!b.active) await q('delete from sessions where staff_id=$1', [s.id]); }
+        if (b.op === 'delete') { // the sign-in and personal details go for good. Only the name stays, because the bills they made must keep it
+          await q("update staff set email='deleted:'||id,pass='',title='',joined='',active=false,deleted=true,leaving=null where id=$1", [s.id]); await q('delete from sessions where staff_id=$1', [s.id]); await q("delete from tries where key=any($1) or starts_with(key,$2)", [['mail:' + s.email, 'self:' + s.id], 'mail:' + s.email + '|']);
+          await q("update docs set gone=true,data=null,rev=$2 where path=$1 and not gone", ['leave/' + s.id, await nextRev(q)]);
+        }
+        else if (b.op === 'active') { await q('update staff set active=$2 where id=$1', [s.id, !!b.active]); if (!b.active) await q('delete from sessions where staff_id=$1', [s.id]); }
         else if (b.op === 'role') await q('update staff set role=$2 where id=$1', [s.id, b.role === 'superadmin' ? 'superadmin' : 'manager']);
         else throw new Stop(400, 'bad_request');
       }
     }
-    return { staff: await q('select id,name,email,role,active,title,joined from staff order by role desc, name') };
+    return { staff: await q('select id,name,email,role,active,title,joined,leaving from staff where not deleted order by role desc, name') };
   });
 }
 
@@ -390,6 +396,12 @@ async function route(pool, b, ctx) {
     if (!await matches(String(b.current || '').slice(0, 200), me.pass)) throw new Stop(403, 'wrong_current');
     await q('update staff set pass=$2 where id=$1', [me.id, await hash(goodPass(b.password))]); await q('delete from sessions where staff_id=$1 and token<>$2', [me.id, me.token]); await q('delete from tries where key=$1', ['self:' + me.id]);
     return { body: { ok: true } };
+  }
+  if (b.do === 'leave') { // someone asks for their own account to be deleted, or takes that back. The Superadmin sees it and deletes the account
+    if (me.role === 'superadmin') throw new Stop(400, 'not_yourself');
+    const at = b.on ? me.leaving || new Date() : null; await tx(pool, async t => { await t('update staff set leaving=$2 where id=$1', [me.id, at]);
+      if (at) await putDoc(t, 'leave/' + me.id, { name: me.name, at: new Date(at).toISOString() }); else await t('update docs set gone=true,data=null,rev=$2 where path=$1 and not gone', ['leave/' + me.id, await nextRev(t)]); });
+    return { body: { me: pub({ ...me, leaving: at }) } };
   }
   if (b.do === 'sync') {
     const since = Number(b.since) || 0, mine = me.role === 'superadmin' ? '' : ` and split_part(path,'/',1) not in ('${PRIVATE.join("','")}')`;

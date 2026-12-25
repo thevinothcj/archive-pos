@@ -34,7 +34,7 @@ async function chargeOffline(id,order){
   const c=docs['config/store']||{}, at=new Date(), day=dayOf(at.toISOString()), d6=day.slice(2).replace(/-/g,''), pct=(v,d)=>Number(v??d)||0;
   const cfg={gstRate:pct(c.gstRate,5),gstInclusive:!!c.gstInclusive,debitPct:pct(c.debitPct,.4),creditPct:pct(c.creditPct,3),cardBy:c.cardBy==='shop'?'shop':'customer'}, prefix=String(c.prefix||'ARC').replace(/[^A-Za-z0-9]/g,'').slice(0,20);
   /* the number and the bill are written together, so a number is never given out twice, even with two windows open */
-  const rec=await tx(['kv','pending'],'readwrite',(k,p,done)=>{ const g=k.get('seq:'+d6); g.onsuccess=()=>{ const n=(g.result||0)+1, no=code+String(n).padStart(4-code.length,'0'), bill=`${prefix}-${d6}-${no}`; k.put(n,'seq:'+d6);
+  const rec=await tx(['kv','pending'],'readwrite',(k,p,done)=>{ const g=k.get('seq:'+d6); g.onsuccess=()=>{ const n=(g.result||0)+1, no=code+String(n).padStart(4-code.length,'0'), bill=`${prefix}${day.split('-').reverse().join('')}-${no}`; k.put(n,'seq:'+d6);
     const doc={...order,bill,no,at:at.toISOString(),day,by:me.id,made:!!order.kitchen,status:'paid',offline:true,pending:true,...(tableNo(order.tab)&&{table:tableNo(order.tab)})}, r={id,order,off:{bill,at:at.toISOString(),by:me.id,made:!!order.kitchen,...cfg},doc}; p.add(r); done(r); }; });
   pending.set(id,rec); docs['orders/'+id]=rec.doc; if(order.tab) closeTab('parked/'+order.tab); netTell(); tell(['orders/'+id]); return rec.doc;
 }

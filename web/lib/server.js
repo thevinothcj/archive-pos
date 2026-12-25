@@ -93,7 +93,7 @@ const PRIVATE = ['emp', 'adv', 'pay', 'leave'];
 const letters = n => { let s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
 const lettersNo = s => [...s].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
 function readOffline(x) {
-  const m = /^[A-Za-z0-9]{0,20}-\d{6}-([A-Z]{1,3})(\d{2,6})$/.exec(typeof x?.bill === 'string' ? x.bill : ''), t = Date.parse(x?.at), pct = (v, max) => { if (typeof v !== 'number' || !(v >= 0 && v <= max)) throw new Stop(400, 'bad_order'); return v; };
+  const m = /^[A-Za-z0-9]{0,20}(?:-\d{6}|\d{8})-([A-Z]{1,3})(\d{2,6})$/.exec(typeof x?.bill === 'string' ? x.bill : ''), t = Date.parse(x?.at), pct = (v, max) => { if (typeof v !== 'number' || !(v >= 0 && v <= max)) throw new Stop(400, 'bad_order'); return v; };
   if (!m || Number.isNaN(t) || t < Date.now() - 60 * 864e5) throw new Stop(400, 'bad_order');
   return { bill: x.bill, code: m[1], no: m[1] + m[2], at: new Date(Math.min(t, Date.now())), made: !!x.made, by: String(x.by || ''), cfg: { gstRate: pct(x.gstRate, 50), gstInclusive: !!x.gstInclusive, debitPct: pct(x.debitPct, 10), creditPct: pct(x.creditPct, 10), cardBy: x.cardBy === 'shop' ? 'shop' : 'customer' } };
 }
@@ -198,7 +198,8 @@ async function charge(pool, me, b) {
     const [n] = off ? [{ v: 0 }] : await q('insert into counters values($1,1) on conflict(k) do update set v=counters.v+1 returning v', ['bill:' + day]);
     const [taker] = off ? await q('select id from staff where id=$1', [off.by]) : [];
     const no = off ? off.no : Number(n.v);
-    const order = { bill: off ? off.bill : `${String(cfg.prefix || 'ARC').replace(/[^A-Za-z0-9]/g, '')}-${day.slice(2).replace(/-/g, '')}-${String(no).padStart(4, '0')}`, no, at: now.toISOString(), day, ...fields,
+    /* the date is DDMMYYYY. ARC25122026-0001 is 16 characters, the most a GST invoice number can have */
+    const order = { bill: off ? off.bill : `${String(cfg.prefix || 'ARC').replace(/[^A-Za-z0-9]/g, '')}${day.split('-').reverse().join('')}-${String(no).padStart(4, '0')}`, no, at: now.toISOString(), day, ...fields,
       ...(table && { table: Number(table[1]) }), deposit: 0, made: !!off?.made || o.kitchen === true, by: taker?.id || me.id, status: 'paid', ...(off && { offline: true, savedAt: new Date().toISOString(), ...(taker && taker.id !== me.id && { savedBy: me.id }), ...(check.size && { check: [...check] }) }) };
     await putDoc(q, path, order); return order;
   });

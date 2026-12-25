@@ -24,7 +24,7 @@ const menu = Object.fromEntries(y.docs.filter(d => d[0].startsWith('products/'))
 const it = (nm, qty = 1, x = {}) => ({ pid: menu[nm].pid, name: nm, qty, rate: menu[nm].price, note: '', ...x });
 const ord = (items, total, x = {}) => ({ items, total, discount: 0, tender: 'UPI', type: 'Dine-in', customer: { name: 'Asha' }, ...x });
 let c = await mgr({ do: 'charge', id: 'bill-aaaaaaaa', order: ord([it('Latte', 2), it('Espresso')], 830) }); // 790 + 5% = 829.5
-ok('bill', c.doc?.total === 830 && c.doc.tax === 39.5 && c.doc.no === 1 && /^ARC-\d{6}-0001$/.test(c.doc.bill));
+ok('bill', c.doc?.total === 830 && c.doc.tax === 39.5 && c.doc.no === 1 && /^ARC\d{8}-0001$/.test(c.doc.bill));
 ok('retry is same bill', (await mgr({ do: 'charge', id: 'bill-aaaaaaaa', order: ord([it('Latte', 2), it('Espresso')], 830) })).doc.bill === c.doc.bill);
 ok('fake price refused', (await mgr({ do: 'charge', id: 'bill-bbbbbbbb', order: ord([it('Latte', 1, { rate: 1 })], 1) })).error === 'price_changed');
 ok('bean', (await mgr({ do: 'charge', id: 'bill-cccccccc', order: ord([it('Bean of Choice', 1, { rate: 320, bean: 'Attikan' })], 336) })).doc.items[0].name === 'Bean of Choice: Attikan');
@@ -141,11 +141,12 @@ const stop_ = who => who({ do: 'put', path: 'orders/disc-0000001', data: { statu
   const old = { ...L, pid: undefined, shot: undefined, oat: undefined }; r = (await B({ do: 'put', path: 'products/' + L.pid, data: old })).doc; ok('an older app cannot wipe the extras', r?.shot === true && r.oat === true); ok('bad packing price refused', (await B({ do: 'put', path: 'config/store', data: { gstRate: 5, packHot: -1 } })).s === 400); }
 /* bills taken without internet */
 { const A = (await mgr({ do: 'device' })).code, Z = (await B({ do: 'device' })).code; ok('each device gets its own letters', A === 'A' && Z === 'B');
-  const d6 = new Date(Date.now() + 330 * 60000).toISOString().slice(2, 10).replace(/-/g, ''), at = new Date(Date.now() - 60000).toISOString(), who = (await mgr({ do: 'who' })).me.id;
-  const offl = (id, bill, items, total, x = {}, o = {}, c = mgr) => c({ do: 'charge', id, order: ord(items, total, o), offline: { bill: `ARC-${d6}-${bill}`, at, by: who, made: false, gstRate: 5, gstInclusive: false, debitPct: .4, creditPct: 3, cardBy: 'customer', ...x } });
+  const d6 = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10).split('-').reverse().join(''), at = new Date(Date.now() - 60000).toISOString(), who = (await mgr({ do: 'who' })).me.id;
+  const offl = (id, bill, items, total, x = {}, o = {}, c = mgr) => c({ do: 'charge', id, order: ord(items, total, o), offline: { bill: `ARC${d6}-${bill}`, at, by: who, made: false, gstRate: 5, gstInclusive: false, debitPct: .4, creditPct: 3, cardBy: 'customer', ...x } });
   const cfgNow = (await B({ do: 'sync' })).docs.find(d => d[0] === 'config/store')?.[1] || {}; const same = { gstRate: Number(cfgNow.gstRate ?? 5), gstInclusive: !!cfgNow.gstInclusive, debitPct: Number(cfgNow.debitPct ?? .4), creditPct: Number(cfgNow.creditPct ?? 3), cardBy: cfgNow.cardBy === 'shop' ? 'shop' : 'customer' };
   const tot = n => Math.round(same.gstInclusive ? n : n * (1 + same.gstRate / 100));
-  let f = await offl('offline-0001', 'A001', [it('Espresso')], tot(200), same); ok('offline bill keeps its printed number and time', f.doc?.bill === `ARC-${d6}-A001` && f.doc.no === 'A001' && f.doc.at === at && f.doc.offline && !f.doc.check);
+  let f = await offl('offline-0001', 'A001', [it('Espresso')], tot(200), same); ok('offline bill keeps its printed number and time', f.doc?.bill === `ARC${d6}-A001` && f.doc.no === 'A001' && f.doc.at === at && f.doc.offline && !f.doc.check);
+  ok('a bill taken offline before the number changed still uploads', (await mgr({ do: 'charge', id: 'offline-old1', order: ord([it('Espresso')], tot(200)), offline: { bill: `ARC-${d6.slice(6)}${d6.slice(2, 4)}${d6.slice(0, 2)}-A077`, at, by: who, made: false, ...same } })).doc?.no === 'A077');
   ok('uploading twice makes one bill', (await offl('offline-0001', 'A001', [it('Espresso')], tot(200), same)).doc.bill === f.doc.bill); ok('a number is never used twice', (await offl('offline-0002', 'A001', [it('Espresso')], tot(200), same)).error === 'bill_used');
   ok('letters nobody was given are refused', (await offl('offline-0003', 'Q001', [it('Espresso')], tot(200), same)).s === 400);
   f = await offl('offline-0004', 'A002', [{ ...it('Espresso'), rate: 10 }], tot(10), same); ok('odd price is kept but marked for the owner', f.doc?.items[0].rate === 10 && f.doc.check?.includes('price'));
@@ -153,7 +154,7 @@ const stop_ = who => who({ do: 'put', path: 'orders/disc-0000001', data: { statu
   f = await offl('offline-0007', 'A005', [{ pid: 'gone', name: 'Old drink', qty: 1, rate: 100 }], tot(100), same, {}, B); ok('drink since removed is kept, and who took it', f.doc?.items[0].name === 'Old drink' && f.doc.by === who && f.doc.savedBy);
   f = await offl('offline-0008', 'A006', [it('Espresso')], tot(200), { ...same, at: '2999-01-01T00:00:00Z' }); ok('a wrong clock cannot date a bill in the future', Date.parse(f.doc?.at) <= Date.now());
   ok('Swiggy needs internet', (await offl('offline-0009', 'A007', [it('Espresso')], 200, same, { type: 'Swiggy', ref: 'SW-9999' })).s === 400); ok('no internet bill needs sign-in', (await offl('offline-0010', 'A008', [it('Espresso')], tot(200), same, {}, client())).s === 401);
-  const on = await mgr({ do: 'charge', id: 'offline-0011', order: ord([it('Espresso')], tot(200)) }), again = await offl('offline-0011', 'A009', [it('Espresso')], tot(200), same); ok('one that did reach us stays one bill, with both numbers', again.doc?.bill === on.doc?.bill && again.doc.printedAs === `ARC-${d6}-A009`); }
+  const on = await mgr({ do: 'charge', id: 'offline-0011', order: ord([it('Espresso')], tot(200)) }), again = await offl('offline-0011', 'A009', [it('Espresso')], tot(200), same); ok('one that did reach us stays one bill, with both numbers', again.doc?.bill === on.doc?.bill && again.doc.printedAs === `ARC${d6}-A009`); }
 /* what a tampered request must never do */
 const HTML = '<img src=x onerror=alert(1)>', buy = (id, x = {}) => mgr({ do: 'put', path: 'purchases/' + id, data: { vendor: 'Dairy', ref: '', at: '2026-01-05T05:00:00.000Z', day: '2026-01-05', items: [{ name: 'Milk', qty: 2, rate: 60, unit: 'l' }], total: 120, paid: 0, status: 'ordered', ...x } });
 ok('purchase saved', (await buy('t1')).doc?.total === 120); ok('purchase quantity must be a number', (await buy('t2', { items: [{ name: 'Milk', qty: HTML, rate: 1 }] })).s === 400); ok('purchase needs items', (await buy('t3', { items: undefined })).s === 400);
@@ -178,7 +179,7 @@ ok('no hashes leak', !JSON.stringify(list).includes('pass'));
 await B({ do: 'staff', op: 'active', id: mid, active: false }); ok('turned off: signed out at once', (await mgr({ do: 'sync' })).s === 401); ok('turned off: cannot sign in', (await mgr({ do: 'login', email: 'meena@example.com', password: 'manager-pw-1' })).s === 401);
 await B({ do: 'staff', op: 'active', id: mid, active: true }); await B({ do: 'staff', op: 'password', id: mid, password: 'brand-new-pw-2' }); ok('new password', (await mgr({ do: 'login', email: 'meena@example.com', password: 'brand-new-pw-2' })).s === 200);
 ok('own password needs current', (await mgr({ do: 'password', current: 'x', password: 'another-pw-33' })).error === 'wrong_current'); ok('own password', (await mgr({ do: 'password', current: 'brand-new-pw-2', password: 'another-pw-33' })).ok);
-ok('backup', (await B({ do: 'backup' })).docs.length === 84);
+ok('backup', (await B({ do: 'backup' })).docs.length === 85);
 const g = await Promise.all(Array.from({ length: 12 }, () => O({ do: 'login', email: 'meena@example.com', password: 'guess-guess' }))); ok('guessing locks', g.filter(x => x.s === 429).length >= 4); ok('locked even with right one', (await O({ do: 'login', email: 'meena@example.com', password: 'another-pw-33' })).s === 429); ok('others unaffected', (await O({ do: 'login', email: 'owner@example.com', password: pw })).s === 200);
 await mgr({ do: 'logout' }); ok('signed out', (await mgr({ do: 'sync' })).s === 401);
 console.log(`${n - bad} of ${n} checks passed`); server.close(); process.exit(bad ? 1 : 0);

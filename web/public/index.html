@@ -104,7 +104,9 @@ main{padding:18px 16px 150px;min-width:0;overflow-x:hidden}
 .inp{width:100%;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:16px}
 .inp:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 /* iPhone draws date boxes at their own width unless told not to */
-input[type=date].inp{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%}input[type=date].inp::-webkit-date-and-time-value{text-align:left;min-height:1.3em}
+input[type=date].inp{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%}
+/* and writes dates its own way, so the box shows ours, DD/MM/YYYY, with the phone's date picker on top of it, unseen */
+.dt{position:relative;display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer;color:var(--fg)}.dt input{position:absolute;inset:0;width:100%!important;height:100%;opacity:0;cursor:pointer;margin:0}.dt svg{width:18px;height:18px;margin-left:auto;flex:none}.dt.none{color:var(--muted)}.page-head .dt{width:164px}.dt:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 textarea.inp{resize:vertical;min-height:64px}
 .search{position:relative}
 .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--faint)}
@@ -501,7 +503,8 @@ const today = () => dayKey(shopNow());
 /* a typed amount: 1,000 and ₹1,000 both mean 1000. Empty is 0, anything else is NaN */
 const num = v => { v=String(v??'').replace(/[₹,\s]/g,''); return v===''?0:Number(v); };
 const tfmt = iso => new Date(iso).toLocaleTimeString('en-IN',{...IST,hour:'numeric',minute:'2-digit'});
-const dfmt = iso => (/T00:00$/.test(iso)?new Date(iso):shopNow(iso)).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+const dmy = day => String(day||'').slice(0,10).split('-').reverse().join('/'); /* 2026-12-25 to 25/12/2026 */
+const dfmt = iso => dmy(/T00:00$/.test(iso)?iso:dayKey(shopNow(iso)));
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 const r2 = n => Math.round((n + Number.EPSILON)*100)/100;
 const ls = { get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}} };
@@ -757,6 +760,12 @@ setInterval(()=>{ if(S.view==='pos'&&!S.tab&&!S.edit&&!S.modal&&!document.hidden
 /* ================= render ================= */
 const NAV = [['pos','POS',I.pos],['orders','Orders',I.orders],['analytics','Analytics',I.chart],['purchase','Purchase',I.box],['inventory','Inventory',I.stock],['settings','Settings',I.gear]];
 const toApprove = () => S.owner ? S.expenses.filter(p=>p.status==='waiting').length : 0;
+const CAL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>';
+const dateLabel = i => { const b=i.parentNode; b.classList.toggle('none',!i.value); b.firstChild.textContent=i.value?dmy(i.value):'DD/MM/YYYY'; };
+function dateBoxes(root){ root.querySelectorAll('input[type=date]').forEach(i=>{ if(!i.closest('.dt')){ const b=document.createElement('span'); b.className='inp dt'; b.innerHTML=`<span class="num"></span>${CAL}`; i.replaceWith(b); b.append(i); } dateLabel(i); }); }
+for(const ev of ['input','change']) document.addEventListener(ev,e=>{ if(e.target.type==='date'&&e.target.closest('.dt')) dateLabel(e.target); },true);
+/* on a computer, clicking anywhere on the box opens the calendar */
+document.addEventListener('click',e=>{ if(e.target.type==='date'&&e.target.closest('.dt')&&matchMedia('(hover:hover)').matches) try{ e.target.showPicker(); }catch(x){} });
 function render(){
   $('#rail').innerHTML = `<div class="logo" aria-hidden="true">${I.logo}</div>` + NAV.map(([k,l,ic]) => `<button class="nav" data-act="${k==='pos'&&S.view==='pos'&&S.tab&&!S.edit?'back':'nav'}" data-v="${k}" ${S.view===k?'aria-current="page"':''}><i class="ni">${ic}${k==='purchase'&&toApprove()?`<b aria-label="${toApprove()} waiting for approval">${toApprove()}</b>`:k==='settings'&&S.leaves.length?`<b aria-label="${S.leaves.length} asked to delete their account">${S.leaves.length}</b>`:''}</i><span>${l}</span></button>`).join('') + `<button class="nav acct" data-act="account"><i class="av" style="font-style:normal">${esc((S.me?.name||'A').trim()[0].toUpperCase())}</i><span>Account</span></button>`;
   const till = S.view==='pos' && !!(S.tab||S.edit);
@@ -764,7 +773,7 @@ function render(){
   const main = $('#main');
   const focusId = document.activeElement?.id, selS = document.activeElement?.selectionStart;
   const spots = ['.kt','.lines','.keys','.kg','.tickets'].map(q=>[q,$(q)?.scrollLeft||0,$(q)?.scrollTop||0]);
-  main.innerHTML = v(); main.classList.toggle('till', till);
+  main.innerHTML = v(); dateBoxes(main); main.classList.toggle('till', till);
   document.documentElement.style.setProperty('--rail', $('#rail').offsetHeight+'px');
   for(const [q,x,y] of spots){ const e=$(q); if(e){ e.scrollLeft=x; e.scrollTop=y; } }
   if(S.fresh!=null){ const L=$('.lines'); if(L) L.scrollTop=S.fresh*46; S.fresh=null; }
@@ -1108,7 +1117,7 @@ function vSettings(){
     <div class="form-grid">
       <div class="field"><label for="s-gst">GST rate (%)</label><input class="inp num" id="s-gst" name="gstRate" inputmode="decimal" value="${esc(c.gstRate)}" ${ro?'disabled':''}></div>
       <div class="field"><label for="s-incl">Prices</label><select class="inp" id="s-incl" name="gstInclusive" ${ro?'disabled':''}><option value="1" ${c.gstInclusive?'selected':''}>Include GST</option><option value="0" ${!c.gstInclusive?'selected':''}>GST added on top</option></select></div>
-      <div class="field"><label for="s-prefix">Bill number prefix</label><input class="inp" id="s-prefix" name="prefix" value="${esc(c.prefix)}" ${ro?'disabled':''}></div>
+      <div class="field"><label for="s-prefix">Bill number prefix</label><input class="inp" id="s-prefix" name="prefix" maxlength="3" value="${esc(c.prefix)}" ${ro?'disabled':''}></div>
       <div class="field"><label for="s-up">Swiggy and Zomato prices higher by (%)</label><input class="inp num" id="s-up" name="onlineUp" inputmode="decimal" value="${esc(c.onlineUp)}" ${ro?'disabled':''}></div>
     </div>
     <div class="form-grid">${[['shot','shotPrice','Extra shot (₹)'],['oat','oatPrice','Oat milk (₹)'],['ph','packHot','Takeaway packing, each hot drink (₹)'],['pc','packCold','Takeaway packing, each cold drink (₹)']].map(([i,k,l])=>`<div class="field"><label for="s-${i}">${l}</label><input class="inp num" id="s-${i}" name="${k}" inputmode="decimal" value="${esc(c[k])}" ${ro?'disabled':''}></div>`).join('')}</div>
@@ -1256,6 +1265,7 @@ function renderModal(){
   L.innerHTML = '<div class="scrim" data-act="'+(m.kind==='line'?'linedone':'mclose')+'"></div>' + h;
   if(top) $('#layer .modal').scrollTop = top;
   for(const [id,v] of Object.entries(keep)){ const el=document.getElementById(id); if(el && el.closest('#layer') && el.dataset.line===undefined && !(m.fill)) el.value=v; }
+  dateBoxes(L);
   m.fill=false;
   if(fid){ const el=document.getElementById(fid); if(el && el.closest('#layer')){ el.focus({preventScroll:true}); try{ if(sel!=null) el.setSelectionRange(sel,sel); }catch(e){} } }
 }
@@ -1366,7 +1376,7 @@ function download(filename, data, type){
   })();
 }
 function csv(rows){ return rows.map(r=>r.map(v=>{v=String(v??'');if(/^[=@\t\r]|^[+-](?![\d\s]*$)(?!\d*\.?\d+$)/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\n'); }
-function ordersCSV(os){ return csv([['Bill','Date','Time','Customer','Phone','Type','Table','Payment','App order ID','Items','Subtotal','Discount','Takeaway packing','GST','Card charge on bill','Round off','Total','Card charge paid by shop','Status','Edited','First total'], ...os.map(o=>[o.bill,o.day,tfmt(o.at),o.customer?.name||'Walk-in',o.customer?.phone||'',o.type,o.table?'T'+o.table:'',o.tender,o.ref||'',o.items.map(i=>`${i.qty}x ${i.name}${i.note?` (${i.note})`:''}`).join('; '),o.subtotal,o.discount,o.pack||'',o.tax,o.cardOnBill?o.cardFee:'',o.roundOff,o.total,o.cardOnBill?'':o.cardFee||'',o.status,o.edits?.length?'Yes':'',o.edits?.length?o.edits[0].before.total:''])]); }
+function ordersCSV(os){ return csv([['Bill','Date','Time','Customer','Phone','Type','Table','Payment','App order ID','Items','Subtotal','Discount','Takeaway packing','GST','Card charge on bill','Round off','Total','Card charge paid by shop','Status','Edited','First total'], ...os.map(o=>[o.bill,dmy(o.day),tfmt(o.at),o.customer?.name||'Walk-in',o.customer?.phone||'',o.type,o.table?'T'+o.table:'',o.tender,o.ref||'',o.items.map(i=>`${i.qty}x ${i.name}${i.note?` (${i.note})`:''}`).join('; '),o.subtotal,o.discount,o.pack||'',o.tax,o.cardOnBill?o.cardFee:'',o.roundOff,o.total,o.cardOnBill?'':o.cardFee||'',o.status,o.edits?.length?'Yes':'',o.edits?.length?o.edits[0].before.total:''])]); }
 function receiptFile(o){
   const css = [...document.querySelectorAll('style')].map(s=>s.textContent).join('\n');
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.bill)}</title><link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"><style>${css}
@@ -1447,7 +1457,7 @@ async function act(el){
       try{ await navigator.clipboard.writeText(msg); toast(`Message copied. Paste it in WhatsApp to ${o.customer.phone}`);}catch(err){ toast('Copy isn’t allowed here'); } break; }
     case 'exportday': if(!S.owner&&S.oDay!==today()) break; if(loadingOld(S.oDay)){ toast('Still loading older bills. Try again in a moment.'); break; } download(`orders-${S.oDay}.csv`, ordersCSV(dayOrders(S.oDay)), 'text/csv'); break;
     case 'exportrange': { if(!S.owner) S.aRange='today'; const rg=rangeOf(S.aRange); if(loadingOld(rg.from)){ toast('Still loading older bills. Try again in a moment.'); break; } download(`sales-${S.aRange}-${today()}.csv`, ordersCSV(S.orders.filter(o=>o.day>=rg.from).slice().reverse()), 'text/csv'); break; }
-    case 'exportpur': download(`purchases-${today()}.csv`, csv([['Date','Vendor','Reference','Items','Status','Total','Paid','Balance'],...S.purchases.map(p=>[p.day,p.vendor,p.ref||'',p.items.map(i=>`${i.qty} ${i.unit||''} ${i.name} @${i.rate}`).join('; '),p.status,p.total,p.paid||0,r2(p.total-(p.paid||0))])]), 'text/csv'); break;
+    case 'exportpur': download(`purchases-${today()}.csv`, csv([['Date','Vendor','Reference','Items','Status','Total','Paid','Balance'],...S.purchases.map(p=>[dmy(p.day),p.vendor,p.ref||'',p.items.map(i=>`${i.qty} ${i.unit||''} ${i.name} @${i.rate}`).join('; '),p.status,p.total,p.paid||0,r2(p.total-(p.paid||0))])]), 'text/csv'); break;
     case 'exportinv': download(`inventory-${today()}.csv`, csv([['Material','Category','Unit','On hand','Reorder at','Cost per unit','Value'],...S.materials.map(x=>[x.name,x.category||'',x.unit||'',x.onHand||0,x.reorder||'',x.cost||0,r2((x.onHand||0)*(x.cost||0))])]), 'text/csv'); break;
     case 'arange': S.aRange=S.owner?v:'today'; render(); break;
     case 'printbill': case 'printslip': { const o=S.orders.find(x=>x.id===m.id)||m.order; if(o) printOrder(o, a==='printslip'?'slip':'bill'); break; }
@@ -1479,7 +1489,7 @@ async function act(el){
     case 'expreject': m.reject=true; renderModal(); $('#ex-r')?.focus(); break;
     case 'expback': m.reject=false; renderModal(); break;
     case 'expdecide': el.disabled=true; try{ await ARCHIVE.decide(m.id,v,$('#ex-r')?.value.trim()||''); closeModal(); render(); toast({approved:'Approved',rejected:'Rejected',cancelled:'Taken back'}[v]); }catch(e){ el.disabled=false; toast(ARCHIVE.say(e)); } break;
-    case 'exportexp': download(`expenses-${today()}.csv`, csv([['Date','Spent on','Category','Paid to','Amount','Added by','Status','Decided by','Reason','Photos'],...S.expenses.map(p=>[p.day,p.what,p.category,p.paidTo,p.amount,S.peopleNames[p.by]||'Staff',ESTAT[p.status][0],p.decidedBy?S.peopleNames[p.decidedBy]||'Staff':'',p.reason||'',p.photos||0])]), 'text/csv'); break;
+    case 'exportexp': download(`expenses-${today()}.csv`, csv([['Date','Spent on','Category','Paid to','Amount','Added by','Status','Decided by','Reason','Photos'],...S.expenses.map(p=>[dmy(p.day),p.what,p.category,p.paidTo,p.amount,S.peopleNames[p.by]||'Staff',ESTAT[p.status][0],p.decidedBy?S.peopleNames[p.decidedBy]||'Staff':'',p.reason||'',p.photos||0])]), 'text/csv'); break;
     case 'pmonth': S.pmonth=mShift(S.pmonth||thisMonth(),Number(v)); render(); break;
     case 'empnew': openModal({kind:'emp',key:rid()}); break;
     case 'empedit': openModal({kind:'emp',id}); break;
@@ -1490,7 +1500,7 @@ async function act(el){
     case 'advcancel': if(await save('adv/'+m.id,{status:'cancelled'},'Advance cancelled')) closeModal(); break;
     case 'slipcancel': if(await save('pay/'+m.id,{status:'cancelled'},'Salary cancelled')) closeModal(); break;
     case 'printpay': { const p=S.pays.find(x=>x.id===m.id); if(p) printOrder(p,'pay'); break; }
-    case 'exportpay': download(`payroll-${S.pmonth}.csv`, csv([['Month','Name','Job','Monthly salary','Unpaid days','Leave cut','Bonus','Other deductions','Advance taken back','Net pay','Paid on','Paid by','Note'],...okd(S.pays).filter(p=>p.month===S.pmonth).map(p=>[p.month,p.name,p.title,p.salary,p.unpaid,p.cut,p.bonus,p.deduct,p.advance,p.net,p.day,p.method,p.note])]), 'text/csv'); break;
+    case 'exportpay': download(`payroll-${S.pmonth}.csv`, csv([['Month','Name','Job','Monthly salary','Unpaid days','Leave cut','Bonus','Other deductions','Advance taken back','Net pay','Paid on','Paid by','Note'],...okd(S.pays).filter(p=>p.month===S.pmonth).map(p=>[p.month,p.name,p.title,p.salary,p.unpaid,p.cut,p.bonus,p.deduct,p.advance,p.net,dmy(p.day),p.method,p.note])]), 'text/csv'); break;
     case 'purnew': openModal({kind:'purchase', lines:[{name:'',qty:'',rate:''}]}); break;
     case 'openpur': openModal({kind:'purchase', id}); break;
     case 'ladd': m.lines.push({name:'',qty:'',rate:''}); renderModal(); break;

@@ -43,7 +43,7 @@ final class CounterViewController: UIViewController {
         c.allowsInlineMediaPlayback = true
         // window.print() does nothing inside an app, so hand it to the iPad's own printing
         c.userContentController.addUserScript(WKUserScript(
-            source: "window.print=()=>window.webkit.messageHandlers.archivePrint.postMessage(document.title);window.ARCHIVE_APP=true;window.ARCHIVE_NATIVE=2;",
+            source: "window.print=()=>window.webkit.messageHandlers.archivePrint.postMessage(document.title);window.ARCHIVE_APP=true;window.ARCHIVE_NATIVE=3;",
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
         c.userContentController.add(Weak(self), name: "archivePrint")
         c.userContentController.addScriptMessageHandler(Bridge(host: home.host ?? ""), contentWorld: .page, name: "archive")

@@ -4,6 +4,7 @@
 <dict>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>WKAppBoundDomains</key><array><string>archive-pos.vercel.app</string></array>
+	<key>NSCameraUsageDescription</key><string>Takes photos of bills when staff add an expense.</string>
 	<key>NSFaceIDUsageDescription</key><string>Unlocks the counter, so only your staff can use it.</string>
 	<key>NSLocalNetworkUsageDescription</key><string>Finds your receipt printer and sends bills to it.</string>
 	<key>NSBonjourServices</key><array><string>_pdl-datastream._tcp</string></array>

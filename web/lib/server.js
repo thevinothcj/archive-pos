@@ -18,10 +18,17 @@ create table if not exists docs(path text primary key, data jsonb, rev bigint no
 create index if not exists docs_rev on docs(rev);
 create index if not exists docs_orders_at on docs((data->>'at'),path) where path like 'orders/%';
 create index if not exists docs_orders_bill on docs((data->>'bill')) where path like 'orders/%';
+create table if not exists photos(expense text not null, n int not null, data bytea not null, primary key(expense,n));
 create table if not exists counters(k text primary key, v bigint not null);
 insert into counters values('rev',0) on conflict do nothing;`;
 let ready;
-const setup = pool => ready ||= tx(pool, async q => { await q('select pg_advisory_xact_lock(4711)'); await q(SCHEMA); }).catch(e => { ready = null; throw e; });
+/* once: the owner stopped taking cash, so it leaves the payment choices. It can be added back in Settings */
+async function noCash(q) {
+  if (!(await q("insert into counters values('once:nocash',1) on conflict do nothing returning k")).length) return;
+  const [c] = await q("select data from docs where path='config/store' and not gone"), t = c?.data.tenders; if (!Array.isArray(t) || !t.some(x => /^cash$/i.test(x))) return;
+  const left = t.filter(x => !/^cash$/i.test(x)); await putDoc(q, 'config/store', { ...c.data, tenders: left.length ? left : ['UPI', 'Card'] });
+}
+const setup = pool => ready ||= tx(pool, async q => { await q('select pg_advisory_xact_lock(4711)'); await q(SCHEMA); await noCash(q); }).catch(e => { ready = null; throw e; });
 
 async function tx(pool, fn) {
   const c = await pool.connect();
@@ -64,7 +71,7 @@ const APPS = ['Swiggy', 'Zomato'];
 const DEFAULTS = { gstRate: 5, gstInclusive: false, prefix: 'ARC', debitPct: 0.4, creditPct: 3, cardBy: 'customer', maxDisc: 15 };
 /* card charge: a percentage of the drinks after discount and before GST, added to the bill unless the owner sets the shop to pay it */
 const CARDS = { 'Debit card': 'debitPct', 'Credit card': 'creditPct' };
-const COLD_ONLY = p => p.temp === 'cold', KEEP = /^(products|parked|materials|purchases|orders|petty|config|emp|adv|pay)\/[\w.-]{1,80}$/;
+const COLD_ONLY = p => p.temp === 'cold', KEEP = /^(products|parked|materials|purchases|orders|config|emp|adv|pay)\/[\w.-]{1,80}$/;
 /* payroll: only the Superadmin can read or write it */
 const PRIVATE = ['emp', 'adv', 'pay'];
 
@@ -252,15 +259,36 @@ async function put(pool, me, b) {
       if (data.status === 'cancelled' && r.data.status !== 'cancelled' && late(me, r.data)) throw new Stop(403, 'old_bill');
       if (data.status === 'cancelled' && r.data.status !== 'cancelled') Object.assign(next, { status: 'cancelled', cancelledAt: new Date().toISOString(), cancelledBy: me.id });
     }
-    if (kind === 'petty') { // an entry is never rewritten or deleted: it can only be cancelled once, and stays on record
-      const [r] = await q('select data from docs where path=$1 and not gone', [path]), now = new Date().toISOString(), txt = (v, l) => String(v || '').trim().slice(0, l);
-      if (r) { next = r.data; if (data.status !== 'cancelled' || r.data.status === 'cancelled') return next; next = { ...r.data, status: 'cancelled', cancelledAt: now, cancelledBy: me.id }; }
-      else {
-        const amount = r2(Number(data.amount)), day = String(data.day || ''), today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
-        if (!['in', 'out'].includes(data.type) || !(amount > 0 && amount < 1e6) || !/^\d{4}-\d\d-\d\d$/.test(day) || Number.isNaN(Date.parse(day)) || day > today || (data.type === 'out' && !txt(data.what, 1))) throw new Stop(400, 'bad_data');
-        next = { type: data.type, amount, day, what: txt(data.what, 120), category: data.type === 'out' ? txt(data.category, 40) || 'Other' : '', paidTo: txt(data.paidTo, 80), at: now, by: me.id, status: 'ok' };
-      }
-    }
+    await putDoc(q, path, next); return next;
+  });
+}
+
+/* what a manager spent, with up to two photos. It waits until the Superadmin approves or rejects it. Nothing in it can be changed after it is saved */
+const PHOTO_MAX = 450000;
+async function expense(pool, me, b) {
+  const path = 'expense/' + b.id, day = String(b.day || ''), today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), sum = r2(Number(b.amount)), what = text(b.what, 120);
+  if (!/^expense\/[\w-]{8,60}$/.test(path) || !(sum > 0 && sum < 1e6) || !what || !/^\d{4}-\d\d-\d\d$/.test(day) || Number.isNaN(Date.parse(day)) || day > today) throw new Stop(400, 'bad_data');
+  const pics = (Array.isArray(b.photos) ? b.photos : []).map(x => { const d = typeof x === 'string' && x.length <= PHOTO_MAX * 4 / 3 + 4 ? Buffer.from(x, 'base64') : null; if (!d || d.length < 100 || d[0] !== 0xff || d[1] !== 0xd8 || d[2] !== 0xff) throw new Stop(400, 'bad_photo'); return d; });
+  if (pics.length > 2) throw new Stop(400, 'bad_photo');
+  return tx(pool, async q => {
+    await q("select v from counters where k='rev' for update");
+    const [seen] = await q('select data from docs where path=$1', [path]); if (seen) return seen.data;
+    const at = new Date().toISOString(), own = me.role === 'superadmin';
+    for (const [n, d] of pics.entries()) await q('insert into photos values($1,$2,$3)', [String(b.id), n, d]);
+    const next = { amount: sum, day, what, category: text(b.category, 40) || 'Other', paidTo: text(b.paidTo, 80), photos: pics.length, at, by: me.id, status: own ? 'approved' : 'waiting', ...(own && { decidedAt: at, decidedBy: me.id }) };
+    await putDoc(q, path, next); return next;
+  });
+}
+/* the Superadmin approves or rejects, and can change that later. The manager who added it can take it back while it is waiting */
+async function decide(pool, me, b) {
+  const path = 'expense/' + b.id, own = me.role === 'superadmin'; if (!/^expense\/[\w-]{8,60}$/.test(path) || !['approved', 'rejected', 'cancelled'].includes(b.status)) throw new Stop(400, 'bad_data');
+  if (!own && b.status !== 'cancelled') throw new Stop(403, 'superadmin_only');
+  return tx(pool, async q => {
+    await q("select v from counters where k='rev' for update");
+    const [r] = await q('select data from docs where path=$1 and not gone', [path]); if (!r) throw new Stop(404, 'no_expense');
+    if (b.status === 'cancelled' ? r.data.by !== me.id || r.data.status !== 'waiting' : r.data.status === 'cancelled') throw new Stop(409, 'exp_done');
+    if (r.data.status === b.status) return r.data;
+    const next = { ...r.data, status: b.status, decidedAt: new Date().toISOString(), decidedBy: me.id, reason: b.status === 'rejected' ? text(b.reason, 200) : '' };
     await putDoc(q, path, next); return next;
   });
 }
@@ -344,6 +372,9 @@ async function route(pool, b, ctx) {
   if (b.do === 'device') return { body: { code: letters(Number((await q("insert into counters values('device',1) on conflict(k) do update set v=counters.v+1 returning v"))[0].v)) } };
   if (b.do === 'charge') return { body: { doc: await charge(pool, me, b) } };
   if (b.do === 'edit') return { body: { doc: await edit(pool, me, b) } };
+  if (b.do === 'expense') return { body: { doc: await expense(pool, me, b) } };
+  if (b.do === 'decide') return { body: { doc: await decide(pool, me, b) } };
+  if (b.do === 'photos') return { body: { photos: (await q('select data from photos where expense=$1 order by n', [String(b.id)])).map(r => r.data.toString('base64')) } };
   if (b.do === 'put') return { body: { doc: await put(pool, me, b) } };
   if (b.do === 'del') {
     if (!/^(products|parked|materials)\/[\w.-]{1,80}$/.test(b.path)) throw new Stop(400, 'bad_data');

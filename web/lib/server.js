@@ -79,7 +79,7 @@ const cleanJoined = v => { v = String(v || '').trim(); if (v && (!/^\d{4}-\d\d-\
 
 /* sold on a delivery app: the app collects the money and the GST, so none is added here */
 const APPS = ['Swiggy', 'Zomato'];
-const DEFAULTS = { gstRate: 5, gstInclusive: false, prefix: 'ARC', debitPct: 0.4, creditPct: 3, cardBy: 'customer', maxDisc: 15, shotPrice: 60, oatPrice: 80, packHot: 12, packCold: 14 };
+const DEFAULTS = { gstRate: 5, gstInclusive: false, prefix: 'ARC', debitPct: 0.4, creditPct: 3, cardBy: 'customer', maxDisc: 15, shotPrice: 60, oatPrice: 80, packHot: 12, packCold: 14, tables: 16 };
 /* card charge: a percentage of the drinks after discount and before GST, added to the bill unless the owner sets the shop to pay it */
 const CARDS = { 'Debit card': 'debitPct', 'Credit card': 'creditPct' };
 const COLD_ONLY = p => p.temp === 'cold', KEEP = /^(products|parked|materials|purchases|orders|config|emp|adv|pay)\/[\w.-]{1,80}$/;
@@ -190,11 +190,14 @@ async function charge(pool, me, b) {
     const { app, ref, fields } = await price(q, me, o, cfg, { off, check });
     const now = off ? off.at : new Date(), day = new Date(now.getTime() + 330 * 60000).toISOString().slice(0, 10);
     if (app) await refTaken(q, day, fields.type, ref, path);
+    /* paying closes the table, in the same step. If another device changed or paid it meanwhile, nothing is billed */
+    const spot = /^[\w-]{1,60}$/.test(o.tab || '') ? 'parked/' + o.tab : null, table = /^table-([1-9]\d?)$/.exec(o.tab || '');
+    if (spot) { let same = true; try { await openBill(q, spot, o.base); } catch (e) { if (!off) throw e; same = false; } if (same) { const r = await nextRev(q); await q('update docs set gone=true,data=null,rev=$2 where path=$1', [spot, r]); } }
     const [n] = off ? [{ v: 0 }] : await q('insert into counters values($1,1) on conflict(k) do update set v=counters.v+1 returning v', ['bill:' + day]);
     const [taker] = off ? await q('select id from staff where id=$1', [off.by]) : [];
     const no = off ? off.no : Number(n.v);
     const order = { bill: off ? off.bill : `${String(cfg.prefix || 'ARC').replace(/[^A-Za-z0-9]/g, '')}-${day.slice(2).replace(/-/g, '')}-${String(no).padStart(4, '0')}`, no, at: now.toISOString(), day, ...fields,
-      deposit: 0, made: !!off?.made, by: taker?.id || me.id, status: 'paid', ...(off && { offline: true, savedAt: new Date().toISOString(), ...(taker && taker.id !== me.id && { savedBy: me.id }), ...(check.size && { check: [...check] }) }) };
+      ...(table && { table: Number(table[1]) }), deposit: 0, made: !!off?.made || o.kitchen === true, by: taker?.id || me.id, status: 'paid', ...(off && { offline: true, savedAt: new Date().toISOString(), ...(taker && taker.id !== me.id && { savedBy: me.id }), ...(check.size && { check: [...check] }) }) };
     await putDoc(q, path, order); return order;
   });
 }
@@ -250,8 +253,11 @@ const CLEAN = {
   purchases: d => { const total = amount(d.total), paid = amount(d.paid); if (paid > total + .01 || !/^\d{4}-\d\d-\d\d$/.test(d.day)) throw new Stop(400, 'bad_data');
     return { vendor: need(text(d.vendor, 120)), ref: text(d.ref, 80), at: stamp(d.at), day: d.day, items: list(d.items).map(i => ({ name: need(text(i.name, 120)), qty: amount(i.qty), rate: amount(i.rate), unit: text(i.unit, 20) })), total, paid, status: d.status === 'received' ? 'received' : 'ordered', receivedAt: d.receivedAt ? stamp(d.receivedAt) : undefined, by: text(d.by, 80) || null }; },
   parked: d => ({ at: stamp(d.at), label: text(d.label, 80) || 'Bill', items: list(d.items).map(i => ({ pid: text(i.pid, 80), name: text(i.name, 160), rate: amount(i.rate), qty: Math.max(1, Math.round(amount(i.qty, 201))), note: text(i.note, 200), bean: text(i.bean, 60) })),
-    cust: { name: text(d.cust?.name, 60), phone: text(d.cust?.phone, 20) }, otype: text(d.otype, 30), ref: text(d.ref, 40), disc: text(d.disc, 12), dep: '', seats: [], total: amount(d.total) })
+    cust: { name: text(d.cust?.name, 60), phone: text(d.cust?.phone, 20) }, otype: text(d.otype, 30), ref: text(d.ref, 40), disc: text(d.disc, 12), dep: '', seats: [], total: amount(d.total),
+    sent: Array.isArray(d.sent) ? d.sent.slice(0, 200).map(i => ({ pid: text(i?.pid, 80), name: text(i?.name, 160), note: text(i?.note, 200), qty: Math.round(amount(i?.qty, 100000)) })).filter(i => i.qty > 0) : undefined, ver: text(d.ver, 40) || undefined })
 };
+/* an open bill carries a version, new each time it is saved. A device that did not see the newest one is told, so it can never overwrite or bill twice what another device did */
+const openBill = async (q, path, base) => { const [r] = await q('select data from docs where path=$1 and not gone', [path]); if ((r?.data.ver || '') !== String(base || '')) throw new Stop(409, 'table_changed'); return r?.data; };
 
 async function put(pool, me, b) {
   const { path, data } = b;
@@ -262,6 +268,7 @@ async function put(pool, me, b) {
   if (kind === 'config' && ['orderTypes', 'tenders'].some(k => data[k] !== undefined && !(Array.isArray(data[k]) && data[k].length && data[k].length <= 20 && data[k].every(x => typeof x === 'string')))) throw new Stop(400, 'bad_data');
   if (kind === 'config' && data.maxDisc !== undefined && !(typeof data.maxDisc === 'number' && data.maxDisc >= 0 && data.maxDisc <= 100)) throw new Stop(400, 'bad_data');
   if (kind === 'config' && (!['debitPct', 'creditPct'].every(k => data[k] === undefined || (typeof data[k] === 'number' && data[k] >= 0 && data[k] <= 10)) || ![undefined, 'shop', 'customer'].includes(data.cardBy))) throw new Stop(400, 'bad_data');
+  if (kind === 'config' && data.tables !== undefined && !(Number.isInteger(data.tables) && data.tables >= 0 && data.tables <= 60)) throw new Stop(400, 'bad_data');
   if (kind === 'config' && ['shotPrice', 'oatPrice', 'packHot', 'packCold'].some(k => data[k] !== undefined && !(typeof data[k] === 'number' && data[k] >= 0 && data[k] <= 10000))) throw new Stop(400, 'bad_data');
   if (PRIVATE.includes(kind)) { if (me.role !== 'superadmin') throw new Stop(403, 'superadmin_only'); return payroll(pool, me, kind, path, data); }
   const money = v => v === null || v === undefined || (typeof v === 'number' && v >= 0 && v < 1e6);
@@ -269,6 +276,12 @@ async function put(pool, me, b) {
   return tx(pool, async q => {
     await q("select v from counters where k='rev' for update");
     let next = CLEAN[kind] ? CLEAN[kind](data) : data;
+    if (kind === 'parked') {
+      const [r] = await q('select data from docs where path=$1 and not gone', [path]), n = /^parked\/table-([1-9]\d?)$/.exec(path);
+      if (next.ver && r?.data.ver === next.ver) return r.data; // it did reach us the first time
+      if (next.ver) await openBill(q, path, data.base); else next.ver = id(); // a copy of the app from before tables sends no version
+      next = { ...next, sent: next.sent || r?.data.sent || [], ...(n && { table: Number(n[1]) }) };
+    }
     if (kind === 'products' && me.role !== 'superadmin') { // a manager can only hide a drink that ran out, or show it again
       const [r] = await q('select data from docs where path=$1 and not gone', [path]); if (!r) throw new Stop(403, 'menu_owner');
       next = { ...r.data, active: data.active !== false };
@@ -402,7 +415,7 @@ async function route(pool, b, ctx) {
   if (b.do === 'del') {
     if (!/^(products|parked|materials)\/[\w.-]{1,80}$/.test(b.path)) throw new Stop(400, 'bad_data');
     if (b.path.startsWith('products/') && me.role !== 'superadmin') throw new Stop(403, 'menu_owner');
-    await tx(pool, async t => { const r = await nextRev(t); await t('update docs set gone=true,data=null,rev=$2 where path=$1', [b.path, r]); }); return { body: { ok: true } };
+    await tx(pool, async t => { const r = await nextRev(t); if (b.path.startsWith('parked/') && b.base !== undefined && (await t('select 1 from docs where path=$1 and not gone', [b.path])).length) await openBill(t, b.path, b.base); await t('update docs set gone=true,data=null,rev=$2 where path=$1', [b.path, r]); }); return { body: { ok: true } };
   }
   if (b.do === 'staff') return { body: await staff(pool, me, b) };
   if (b.do === 'backup') {

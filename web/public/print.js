@@ -1,4 +1,4 @@
-/* Prints straight to a receipt printer on the shop's network, from the iPhone and iPad app.
+/* Prints straight to a receipt printer on the shop's network, from the iPhone, iPad and Android apps.
    The page draws the bill as a black and white picture, so ₹ and the logo print exactly. The app only carries the bytes to the printer. */
 (() => {
 const app = () => window.webkit?.messageHandlers?.archive, has = () => (window.ARCHIVE_NATIVE||0) >= 2 && !!app();
@@ -47,5 +47,5 @@ function job(host,canvases,first){ const run=async()=>{
  }; return line=line.catch(()=>{}).then(run); }
 window.PRINTER = { has, draw, escpos, job, say:e=>SAY[e.code]||SAY.unreachable, find:async()=>{ const j=await ask({do:'find'}); return j.found||[]; },
   good:h=>/^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) && /^(\d{1,3}\.){3}\d{1,3}$/.test(h) && h.split('.').every(x=>+x<256) };
-window.APPLOCK = { has, get:()=>ask({do:'lock.get'}), set:minutes=>ask({do:'lock.set',minutes}) };
+window.APPLOCK = { has:()=>has()&&!window.ARCHIVE_ANDROID /* the Android app has no lock yet */, get:()=>ask({do:'lock.get'}), set:minutes=>ask({do:'lock.set',minutes}) };
 })();

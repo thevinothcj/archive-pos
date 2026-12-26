@@ -1,0 +1,167 @@
+> Task :app:processReleaseResources
+> Task :app:extractReleaseVersionControlInfo
+
+> Task :app:compileReleaseJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :app:mergeExtDexRelease
+> Task :app:dexBuilderRelease
+> Task :app:mergeReleaseGlobalSynthetics
+> Task :app:extractProguardFiles
+> Task :app:generateReleaseLintVitalReportModel
+> Task :app:processReleaseJavaRes NO-SOURCE
+> Task :app:mergeDexRelease
+> Task :app:compileReleaseArtProfile
+> Task :app:collectReleaseDependencies
+> Task :app:optimizeReleaseResources
+> Task :app:mergeReleaseJavaResource
+> Task :app:sdkReleaseDependencyData
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+> Task :app:processApplicationManifestReleaseForBundle
+> Task :app:configureReleaseDependencies
+> Task :app:parseReleaseIntegrityConfig
+> Task :app:generateReleaseLintReportModel
+> Task :app:preReleaseUnitTestBuild UP-TO-DATE
+> Task :app:bundleReleaseClassesToCompileJar
+> Task :app:generateReleaseUnitTestLintModel
+> Task :app:bundleReleaseResources
+> Task :app:buildReleasePreBundle
+> Task :app:lintAnalyzeReleaseUnitTest
+> Task :app:lintVitalAnalyzeRelease
+> Task :app:lintVitalReportRelease SKIPPED
+> Task :app:lintVitalRelease SKIPPED
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+> Task :app:packageReleaseBundle
+> Task :app:signReleaseBundle
+> Task :app:produceReleaseBundleIdeListingFile
+> Task :app:createReleaseBundleListingFileRedirect
+> Task :app:bundleRelease
+> Task :app:lintAnalyzeRelease
+
+> Task :app:lintReportRelease
+Wrote HTML report to file:///home/runner/work/archive-pos/archive-pos/android/app/build/reports/lint-results-release.html
+
+> Task :app:lintRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798273433680.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/archive-pos/archive-pos/android/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.13/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 22s
+94 actionable tasks: 94 executed
+package: name='com.thevinothcj.archivepos' versionCode='4' versionName='1.1' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+minSdkVersion:'26'
+targetSdkVersion:'36'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+application-label:'Archive Coffee'
+application-label-af:'Archive Coffee'
+application-label-am:'Archive Coffee'
+application-label-ar:'Archive Coffee'
+application-label-as:'Archive Coffee'
+application-label-az:'Archive Coffee'
+application-label-be:'Archive Coffee'
+application-label-bg:'Archive Coffee'
+application-label-bn:'Archive Coffee'
+application-label-bs:'Archive Coffee'
+application-label-ca:'Archive Coffee'
+application-label-cs:'Archive Coffee'
+application-label-da:'Archive Coffee'
+application-label-de:'Archive Coffee'
+application-label-el:'Archive Coffee'
+application-label-en-AU:'Archive Coffee'
+application-label-en-CA:'Archive Coffee'
+application-label-en-GB:'Archive Coffee'
+application-label-en-IN:'Archive Coffee'
+application-label-en-XC:'Archive Coffee'
+application-label-es:'Archive Coffee'
+application-label-es-US:'Archive Coffee'
+application-label-et:'Archive Coffee'
+application-label-eu:'Archive Coffee'
+application-label-fa:'Archive Coffee'
+application-label-fi:'Archive Coffee'
+application-label-fr:'Archive Coffee'
+application-label-fr-CA:'Archive Coffee'
+application-label-gl:'Archive Coffee'
+application-label-gu:'Archive Coffee'
+application-label-hi:'Archive Coffee'
+application-label-hr:'Archive Coffee'
+application-label-hu:'Archive Coffee'
+application-label-hy:'Archive Coffee'
+application-label-in:'Archive Coffee'
+application-label-is:'Archive Coffee'
+application-label-it:'Archive Coffee'
+application-label-iw:'Archive Coffee'
+application-label-ja:'Archive Coffee'
+application-label-ka:'Archive Coffee'
+application-label-kk:'Archive Coffee'
+application-label-km:'Archive Coffee'
+application-label-kn:'Archive Coffee'
+application-label-ko:'Archive Coffee'
+application-label-ky:'Archive Coffee'
+application-label-lo:'Archive Coffee'
+application-label-lt:'Archive Coffee'
+application-label-lv:'Archive Coffee'
+application-label-mk:'Archive Coffee'
+application-label-ml:'Archive Coffee'
+application-label-mn:'Archive Coffee'
+application-label-mr:'Archive Coffee'
+application-label-ms:'Archive Coffee'
+application-label-my:'Archive Coffee'
+application-label-nb:'Archive Coffee'
+application-label-ne:'Archive Coffee'
+application-label-nl:'Archive Coffee'
+application-label-or:'Archive Coffee'
+application-label-pa:'Archive Coffee'
+application-label-pl:'Archive Coffee'
+application-label-pt:'Archive Coffee'
+application-label-pt-BR:'Archive Coffee'
+application-label-pt-PT:'Archive Coffee'
+application-label-ro:'Archive Coffee'
+application-label-ru:'Archive Coffee'
+application-label-si:'Archive Coffee'
+application-label-sk:'Archive Coffee'
+application-label-sl:'Archive Coffee'
+application-label-sq:'Archive Coffee'
+application-label-sr:'Archive Coffee'
+application-label-sr-Latn:'Archive Coffee'
+application-label-sv:'Archive Coffee'
+application-label-sw:'Archive Coffee'
+application-label-ta:'Archive Coffee'
+application-label-te:'Archive Coffee'
+application-label-th:'Archive Coffee'
+application-label-tl:'Archive Coffee'
+application-label-tr:'Archive Coffee'
+application-label-uk:'Archive Coffee'
+application-label-ur:'Archive Coffee'
+application-label-uz:'Archive Coffee'
+application-label-vi:'Archive Coffee'
+application-label-zh-CN:'Archive Coffee'
+application-label-zh-HK:'Archive Coffee'
+application-label-zh-TW:'Archive Coffee'
+application-label-zu:'Archive Coffee'
+application-icon-160:'res/BW.xml'
+application-icon-240:'res/BW.xml'
+application-icon-320:'res/BW.xml'
+application-icon-480:'res/BW.xml'
+application-icon-640:'res/BW.xml'
+application-icon-65534:'res/BW.xml'
+application: label='Archive Coffee' icon='res/BW.xml'
+launchable-activity: name='com.thevinothcj.archivepos.MainActivity'  label='' icon=''
+feature-group: label=''
+  uses-feature: name='android.hardware.faketouch'
+  uses-implied-feature: name='android.hardware.faketouch' reason='default feature for all apps'
+main
+supports-screens: 'small' 'normal' 'large' 'xlarge'
+supports-any-density: 'true'
+locales: '--_--' 'af' 'am' 'ar' 'as' 'az' 'be' 'bg' 'bn' 'bs' 'ca' 'cs' 'da' 'de' 'el' 'en-AU' 'en-CA' 'en-GB' 'en-IN' 'en-XC' 'es' 'es-US' 'et' 'eu' 'fa' 'fi' 'fr' 'fr-CA' 'gl' 'gu' 'hi' 'hr' 'hu' 'hy' 'in' 'is' 'it' 'iw' 'ja' 'ka' 'kk' 'km' 'kn' 'ko' 'ky' 'lo' 'lt' 'lv' 'mk' 'ml' 'mn' 'mr' 'ms' 'my' 'nb' 'ne' 'nl' 'or' 'pa' 'pl' 'pt' 'pt-BR' 'pt-PT' 'ro' 'ru' 'si' 'sk' 'sl' 'sq' 'sr' 'sr-Latn' 'sv' 'sw' 'ta' 'te' 'th' 'tl' 'tr' 'uk' 'ur' 'uz' 'vi' 'zh-CN' 'zh-HK' 'zh-TW' 'zu'
+densities: '160' '240' '320' '480' '640' '65534'

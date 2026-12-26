@@ -1,0 +1,40 @@
+12-26 08:27:31.759  5025  5046 I chromium: [INFO:viewport_data.cc(133)] E2E_Used ViewportFitCover
+12-26 08:27:31.850  5025  5046 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:31.850  5025  5046 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:31.850  5025  5046 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:32.007  5025  5046 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:32.014  5025  5046 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:32.014  5025  5046 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:33.006  5025  5046 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:34.000  5025  5046 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:34.001  5025  5046 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:34.001  5025  5046 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:34.001  5025  5046 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:43.696  5025  5025 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 08:27:43.705   568   649 I ActivityManager: Killing 5025:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a209i7 (adj 0): isolated not needed
+12-26 08:27:44.728  4903  5125 W chromium: [1226/082744.728805:WARNING:url_request_context_config.cc(716)] Unrecognized Cronet experimental option "enable_telemetry" with params "true
+12-26 08:27:44.728  4903  5125 W chromium: 
+12-26 08:27:45.373  5146  5146 D nativeloader: Load /system/lib64/libwebviewchromium_plat_support.so using ns clns-9 from class loader (caller=/data/app/~~covu6tgEf-Ls_afzckjy5A==/com.google.android.webview-Piv3AMMaws0tRMoFJUsK0g==/WebViewGoogle.apk): ok
+12-26 08:27:45.391  5146  5176 I chromium: [1226/082745.391642:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-26 08:27:45.402  5146  5176 I chromium: [INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-26 08:27:45.455   568   601 I ActivityManager: Start proc 5183:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i8 for  {com.thevinothcj.archivepos/org.chromium.content.app.SandboxedProcessService0:0}
+12-26 08:27:45.476  5183  5183 I cr_WebViewApkApp: Launched version=124.0.6367.219 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-26 08:27:45.488  5146  5181 W chromium: [WARNING:dns_config_service_android.cc(81)] Failed to read DnsConfig.
+12-26 08:27:45.506  5146  5196 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.thevinothcj.archivepos/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-26 08:27:45.506  5146  5196 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-26 08:27:45.506  5146  5196 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.thevinothcj.archivepos/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-26 08:27:45.506  5146  5196 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-26 08:27:45.563  5183  5201 W chromium: [WARNING:runtime_features.cc(694)] SharedStorage for M118+ cannot be enabled in this configuration. Use --enable-features=SharedStorageAPI,SharedStorageAPIM118 in addition.
+12-26 08:27:45.568  5183  5201 W chromium: [WARNING:runtime_features.cc(730)] AttributionReportingCrossAppWeb cannot be enabled in this configuration. Use --enable-features=ConversionMeasurement,AttributionReportingCrossAppWeb in addition.
+12-26 08:27:58.458  5183  5201 I chromium: [INFO:viewport_data.cc(133)] E2E_Used ViewportFitCover
+12-26 08:27:58.525  5183  5201 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:58.525  5183  5201 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:58.525  5183  5201 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:58.541  5183  5201 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:58.541  5183  5201 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:58.541  5183  5201 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:27:59.232  5183  5201 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:28:02.901  5183  5201 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:28:02.901  5183  5201 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:28:02.901  5183  5201 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 08:28:02.901  5183  5201 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
